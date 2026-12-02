@@ -1,0 +1,216 @@
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest import mock
+
+
+SOURCE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SOURCE / "linux"))
+import companion
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def fake_steamvr(root):
+    tool = root / "Steam Library/SteamVR" / companion.VRPATHREG
+    tool.parent.mkdir(parents=True)
+    tool.write_text(
+        f"""#!{sys.executable}
+import json
+import os
+from pathlib import Path
+import sys
+
+path = Path(os.environ["VR_PATHREG_OVERRIDE"])
+data = json.loads(path.read_text())
+paths = data["external_drivers"] or []
+if sys.argv[1] == "adddriver":
+    paths.append(sys.argv[2])
+elif sys.argv[1] == "removedriver":
+    paths.remove(sys.argv[2])
+else:
+    raise SystemExit(2)
+data["external_drivers"] = paths or None
+path.write_text(json.dumps(data))
+""",
+        encoding="utf-8",
+    )
+    tool.chmod(0o755)
+    return tool.parents[2]
+
+
+class CompanionTest(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        self.settings = self.root / ".config/GalaxyXR/CustomHeadset/settings.json"
+        self.registry = self.root / ".config/openvr/openvrpaths.vrpath"
+        self.proc = self.root / "proc"
+        self.proc.mkdir()
+
+    def test_driver_defaults_and_expert_dimensions(self):
+        defaults, expert = companion.load_settings(self.settings)
+        self.assertFalse(expert)
+        config = (SOURCE / "src/Config/Config.h").read_text(encoding="utf-8")
+        for key, value in defaults.items():
+            self.assertRegex(config, rf"\b{key}\s*=\s*{json.dumps(value)};")
+        write_json(self.settings, {"galaxyXr": {"vrlinkExtraKeys": {"overrideRenderHeight": None}}})
+        self.assertTrue(companion.load_settings(self.settings)[1])
+
+    def test_save_only_edited_fields(self):
+        write_json(self.settings, {"galaxyXr": {"renderWidth": 3200, "streamQuality": "ultra"},
+                                  "future": {"keep": [1, 2]}})
+        companion.save_settings(self.settings, {"renderHeight": 3600})
+        self.assertEqual(companion.read_object(self.settings),
+                         {"galaxyXr": {"renderWidth": 3200, "streamQuality": "ultra", "renderHeight": 3600},
+                          "future": {"keep": [1, 2]}})
+
+    def test_bad_input_and_linked_file_are_preserved(self):
+        write_json(self.settings, {"galaxyXr": {"renderWidth": 3200}})
+        previous = self.settings.read_bytes()
+        for value in (-1, 0, True, 9.5, 16385):
+            with self.assertRaises(ValueError):
+                companion.save_settings(self.settings, {"renderWidth": value})
+        self.assertEqual(self.settings.read_bytes(), previous)
+        self.settings.write_text("{ malformed", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            companion.save_settings(self.settings, {"renderWidth": 3500})
+        self.assertEqual(self.settings.read_text(), "{ malformed")
+        other = self.root / "linked.json"
+        write_json(other, {"untouched": True})
+        self.settings.unlink()
+        self.settings.symlink_to(other)
+        with self.assertRaises(ValueError):
+            companion.save_settings(self.settings, {"renderWidth": 3500})
+        self.assertEqual(companion.read_object(other), {"untouched": True})
+
+    def addon(self, root, name="GalaxyXRNative"):
+        write_json(root / "driver.vrdrivermanifest", {"name": name})
+        library = root / companion.DRIVER_LIBRARY
+        library.parent.mkdir(parents=True)
+        library.write_bytes(b"\x7fELF")
+        return root
+
+    def test_secure_registration_and_removal(self):
+        steamvr = fake_steamvr(self.root)
+        driver = self.addon(self.root / "Test Folder/GalaxyXRNative")
+        existing = self.addon(self.root / "Lighthouse", "Other")
+        self.assertEqual(steamvr, steamvr.resolve())
+        write_json(self.registry, {"runtime": [str(steamvr)], "external_drivers": [str(existing)]})
+        self.assertEqual(companion.detect_steamvr(self.registry, self.root), steamvr)
+        companion.change_registration(steamvr, driver, self.registry, True, self.proc)
+        companion.change_registration(steamvr, driver, self.registry, True, self.proc)
+        self.assertEqual(companion.registry_paths(self.registry, "external_drivers"), [existing, driver])
+        competing = self.addon(self.root / "another native package")
+        with self.assertRaisesRegex(ValueError, "already registered"):
+            companion.change_registration(steamvr, competing, self.registry, True, self.proc)
+        companion.change_registration(steamvr, driver, self.registry, False, self.proc)
+        self.assertEqual(companion.registry_paths(self.registry, "external_drivers"), [existing])
+
+    def test_running_host_blocks_changes_and_maps_confirms_load(self):
+        steamvr = fake_steamvr(self.root)
+        driver = self.addon(self.root / "Test Folder/GalaxyXRNative")
+        write_json(self.registry, {"runtime": [str(steamvr)]})
+        process = self.proc / "77"
+        process.mkdir()
+        (process / "comm").write_text("vrserver\n")
+        (process / "maps").write_text(f"123-456 r-xp 00000000 00:00 0 {driver / companion.DRIVER_LIBRARY}\n")
+        with self.assertRaisesRegex(ValueError, "Close SteamVR"):
+            companion.change_registration(steamvr, driver, self.registry, True, self.proc)
+        processes = list(companion.steamvr_processes(self.proc))
+        self.assertTrue(companion.driver_loaded(processes, driver / companion.DRIVER_LIBRARY))
+        self.assertFalse(companion.driver_loaded(processes, self.root / companion.DRIVER_LIBRARY))
+
+    def test_empty_valve_registry_list_is_null(self):
+        write_json(self.registry, {"external_drivers": None})
+        self.assertEqual(companion.registry_paths(self.registry, "external_drivers"), [])
+
+
+def gtk_smoke(package):
+    import gi
+
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import GLib, Gtk
+
+    def descendants(widget):
+        yield widget
+        child = widget.get_first_child()
+        while child:
+            yield from descendants(child)
+            child = child.get_next_sibling()
+
+    with TemporaryDirectory() as directory:
+        home = Path(directory).resolve()
+        steamvr = fake_steamvr(home)
+        registry = home / "openvrpaths.vrpath"
+        settings = home / ".config/GalaxyXR/CustomHeadset/settings.json"
+        write_json(registry, {"runtime": [str(steamvr)], "external_drivers": None})
+        write_json(settings, {"galaxyXr": {"unusedByLinux": True}})
+        original_run = Gtk.Application.run
+        error = []
+        step = 0
+
+        def instrumented_run(app, argv):
+            def interact():
+                nonlocal step
+                try:
+                    window = app.get_active_window()
+                    assert window is not None and window.get_title() == "Galaxy XR Companion"
+                    widgets = list(descendants(window))
+                    buttons = {widget.get_label(): widget for widget in widgets if isinstance(widget, Gtk.Button)}
+                    if step == 0:
+                        widths = [widget for widget in widgets if isinstance(widget, Gtk.SpinButton)]
+                        assert [widget.get_value_as_int() for widget in widths] == [3552, 3840]
+                        widths[0].set_value(3360)
+                        buttons["Save settings"].emit("clicked")
+                        assert companion.read_object(settings)["galaxyXr"] == {
+                            "unusedByLinux": True, "renderWidth": 3360
+                        }
+                        assert buttons["Register add-on"].get_sensitive()
+                        buttons["Register add-on"].emit("clicked")
+                        step += 1
+                    elif step == 1 and buttons["Remove registration"].get_sensitive():
+                        assert companion.registry_paths(registry, "external_drivers") == [package]
+                        buttons["Remove registration"].emit("clicked")
+                        step += 1
+                    elif step == 2 and buttons["Register add-on"].get_sensitive():
+                        assert companion.registry_paths(registry, "external_drivers") == []
+                        app.quit()
+                        return False
+                except Exception as failure:
+                    error.append(failure)
+                    app.quit()
+                    return False
+                return True
+
+            def timed_out():
+                error.append(RuntimeError("Timed out while using the Companion window"))
+                app.quit()
+                return False
+
+            GLib.timeout_add(150, interact)
+            GLib.timeout_add_seconds(8, timed_out)
+            return original_run(app, argv)
+
+        with mock.patch.dict(os.environ, {"HOME": str(home), "VR_PATHREG_OVERRIDE": str(registry)}):
+            with mock.patch.object(Gtk.Application, "run", instrumented_run):
+                program = runpy.run_path(str(package / "galaxyxr-companion"))
+                assert program["run_gui"]() == 0
+        if error:
+            raise error[0]
+    print("GTK Companion opened, saved a render setting, and registered and removed the test add-on")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--gtk":
+        gtk_smoke(Path(sys.argv[2]).resolve())
+    else:
+        unittest.main()

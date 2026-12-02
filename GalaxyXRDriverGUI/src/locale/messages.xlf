@@ -5562,6 +5562,144 @@ Fixes throws that come out weak or die mid-air: field data shows the input relea
       <trans-unit id="copy-20261123-0071" datatype="html">
         <source>: </source>
       </trans-unit>
+      <trans-unit id="linux-companion-001" datatype="html">
+        <source>Add-on registered. Start SteamVR to load it.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-002" datatype="html">
+        <source>Can’t start Galaxy XR Companion. Install Python GObject and GTK 4. {error}</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-003" datatype="html">
+        <source>Choose an absolute SteamVR folder path.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-004" datatype="html">
+        <source>Choose the SteamVR installation containing bin/linux64/vrpathreg.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-005" datatype="html">
+        <source>Choose the folder containing bin/linux64/vrpathreg.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-006" datatype="html">
+        <source>Close SteamVR before changing add-on registration.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-007" datatype="html">
+        <source>Expected a JSON object in {path}</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-008" datatype="html">
+        <source>Galaxy XR driver settings</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-009" datatype="html">
+        <source>GalaxyXRNative is already registered from {path}. Remove that registration first.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-010" datatype="html">
+        <source>Height</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-011" datatype="html">
+        <source>Invalid Companion setting: {key}</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-012" datatype="html">
+        <source>Invalid JSON in {path}</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-013" datatype="html">
+        <source>Invalid value for {key} in {path}</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-014" datatype="html">
+        <source>Invalid {key} paths in {registry}</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-015" datatype="html">
+        <source>Leave Galaxy XR controller overrides off</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-016" datatype="html">
+        <source>No settings changed.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-017" datatype="html">
+        <source>Refresh</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-018" datatype="html">
+        <source>Refusing to replace linked settings file: {path}</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-019" datatype="html">
+        <source>Register add-on</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-020" datatype="html">
+        <source>Registered</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-021" datatype="html">
+        <source>Registration removed.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-022" datatype="html">
+        <source>Remove registration</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-023" datatype="html">
+        <source>Request a custom SteamVR render size</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-024" datatype="html">
+        <source>Save settings</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-025" datatype="html">
+        <source>Select</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-026" datatype="html">
+        <source>Select your SteamVR folder</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-027" datatype="html">
+        <source>Settings changes require a SteamVR restart.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-028" datatype="html">
+        <source>Settings saved. Restart SteamVR to apply them.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-029" datatype="html">
+        <source>Show Samsung Galaxy XR identity</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-030" datatype="html">
+        <source>Steam Link’s expert render dimensions take precedence over these fields.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-031" datatype="html">
+        <source>SteamVR add-on</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-032" datatype="html">
+        <source>SteamVR closed</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-033" datatype="html">
+        <source>SteamVR installation folder</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-034" datatype="html">
+        <source>SteamVR running</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-035" datatype="html">
+        <source>SteamVR's registration file did not reflect the requested change.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-036" datatype="html">
+        <source>SteamVR's registration tool exited with code {code}.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-037" datatype="html">
+        <source>The galaxyXr settings must be a JSON object.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-038" datatype="html">
+        <source>The packaged GalaxyXRNative library is not a Linux ELF binary.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-039" datatype="html">
+        <source>This folder does not contain the packaged GalaxyXRNative add-on.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-040" datatype="html">
+        <source>Unregistered</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-041" datatype="html">
+        <source>Updating SteamVR add-on registration…</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-042" datatype="html">
+        <source>Use native Galaxy XR input profiles</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-043" datatype="html">
+        <source>Width</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-044" datatype="html">
+        <source>driver load unconfirmed</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-045" datatype="html">
+        <source>driver loaded</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-046" datatype="html">
+        <source>pixels per eye</source>
+      </trans-unit>
     </body>
   </file>
 </xliff>
