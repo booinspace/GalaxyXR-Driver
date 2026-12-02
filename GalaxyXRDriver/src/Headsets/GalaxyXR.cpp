@@ -10,6 +10,7 @@
 #include "../Config/StreamTiers.h"
 #include "../Config/VrlinkSettingsRouting.h"
 #include "../Driver/GalaxyLinkEpoch.h"
+#include "../Driver/GalaxyXRDeviceIdentity.h"
 #include "../Driver/Hooking/VrlinkSettingsHook.h"
 #include "GalaxyXRStatusIcons.h"
 #include <filesystem>
@@ -563,14 +564,9 @@ static void ApplyNativeResolutionSetting(){
 // Prop_ParentDriver_Uint64 must be readable AND equal the valid "vrlink"
 // driver handle. Returns false on any failure (never guesses).
 static bool ParentIsVrlink(uint32_t deviceId, vr::ETrackedPropertyError* errorOut = nullptr){
-	vr::ETrackedPropertyError propertyError = vr::TrackedProp_Success;
-	const vr::PropertyContainerHandle_t container = vr::VRProperties()->TrackedDeviceToPropertyContainer(deviceId);
-	const uint64_t owner = container == vr::k_ulInvalidPropertyContainer ? 0
-		: vr::VRProperties()->GetUint64Property(container, vr::Prop_ParentDriver_Uint64, &propertyError);
-	if(container == vr::k_ulInvalidPropertyContainer){ propertyError = vr::TrackedProp_InvalidContainer; }
-	if(errorOut){ *errorOut = propertyError; }
-	const vr::DriverHandle_t vrlink = vr::VRDriverManager()->GetDriverHandle("vrlink");
-	return propertyError == vr::TrackedProp_Success && vrlink != vr::k_ulInvalidDriverHandle && owner == vrlink;
+	const auto container = vr::VRProperties()->TrackedDeviceToPropertyContainer(deviceId);
+	const auto vrlink = vr::VRDriverManager()->GetDriverHandle("vrlink");
+	return gxr::identity::HasVrlinkParent(*vr::VRProperties(), container, vrlink, errorOut);
 }
 
 bool GalaxyLinkHmdOwnershipShim::PreTrackedDeviceActivate(uint32_t &unObjectId, vr::EVRInitError &){
@@ -590,7 +586,7 @@ void GalaxyLinkHmdOwnershipShim::PosTrackedDeviceActivate(uint32_t &unObjectId, 
 	const vr::PropertyContainerHandle_t container = vr::VRProperties()->TrackedDeviceToPropertyContainer(unObjectId);
 	const std::string model = container == vr::k_ulInvalidPropertyContainer ? std::string()
 		: vr::VRProperties()->GetStringProperty(container, vr::Prop_ModelNumber_String);
-	const bool corroborated = model.empty() || model == gxr::galaxylink::kOriginalModel;
+	const bool corroborated = gxr::identity::CorroboratesOriginalModel(model);
 	gxr::galaxylink::ConfirmHmd(unObjectId, owned && corroborated);
 	const bool admitted = gxr::galaxylink::IsAdmittedDevice(unObjectId);
 	DriverLog("GalaxyLink: HMD device %u activate=%d vrlink-parent=%d (property error %d) model=\"%s\" corroborated=%d -> %s (epoch %llu)",
@@ -819,9 +815,9 @@ void GalaxyXRHmdShim::ApplyIdentity(){
 	if(!active || !driverConfig.galaxyXr.nativeIdentity){
 		return;
 	}
-	bool wrote = false;
-	wrote |= SetStringIfDifferent(container, vr::Prop_ModelNumber_String, "Galaxy XR");
-	wrote |= SetStringIfDifferent(container, vr::Prop_ManufacturerName_String, "Samsung");
+	bool wrote = gxr::identity::ApplyHmdIdentity([&](vr::ETrackedDeviceProperty property, const char* value) {
+		return SetStringIfDifferent(container, property, value);
+	});
 	if(SetDeviceIcons(container, "headset_galaxy_xr_status")){
 		DriverLog("GalaxyXRHmdShim: status icons applied");
 	}

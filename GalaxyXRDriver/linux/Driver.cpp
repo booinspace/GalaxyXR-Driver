@@ -2,7 +2,7 @@
 #include <nlohmann/json.hpp>
 
 #include "../src/Config/Config.h"
-#include "../src/Driver/GalaxyLinkEpoch.h"
+#include "../src/Driver/GalaxyXRDeviceIdentity.h"
 
 #include <array>
 #include <chrono>
@@ -19,21 +19,9 @@ constexpr auto kPollInterval = std::chrono::milliseconds(250);
 constexpr auto kHmdProfile = "{GalaxyXRNative}/input/galaxy_xr_hmd_profile.json";
 constexpr auto kControllerProfile = "{GalaxyXRNative}/input/galaxy_xr_controller_profile.json";
 constexpr auto kReadyIcon = "{GalaxyXRNative}/icons/galaxy_xr/headset_galaxy_xr_status_ready.png";
-constexpr auto kGalaxyXrClientVersionPrefix = "SL,qvlclient;xrvst2ue;";
 
 using json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
-
-bool IsGalaxyXrModel(const std::string& model, const std::string& driverVersion)
-{
-    if (model == gxr::galaxylink::kOriginalModel)
-        return true;
-    // Recent VRLink sessions report xrvst2ue in the client version but leave
-    // the public HMD model unset. The client identity must match exactly at
-    // the model boundary; never infer Galaxy XR from a generic Steam Link HMD.
-    return (model.empty() || model == "Galaxy XR")
-        && driverVersion.rfind(kGalaxyXrClientVersionPrefix, 0) == 0;
-}
 
 struct Settings {
     GalaxyXrConfig values;
@@ -199,7 +187,7 @@ public:
             : properties_->GetStringProperty(headsetContainer, vr::Prop_ModelNumber_String);
         const auto driverVersion = headsetSerial.empty() ? std::string()
             : properties_->GetStringProperty(headsetContainer, vr::Prop_DriverVersion_String);
-        const bool galaxyModel = IsGalaxyXrModel(model, driverVersion);
+        const bool galaxyModel = gxr::identity::MatchesPolledHeadset(model, driverVersion);
         if (headset.container != vr::k_ulInvalidPropertyContainer
             && !galaxyModel)
             Restore(headset);
@@ -259,11 +247,8 @@ private:
         if (!pose.bDeviceIsConnected || vrlink == vr::k_ulInvalidDriverHandle)
             return vr::k_ulInvalidPropertyContainer;
         const auto container = properties_->TrackedDeviceToPropertyContainer(index);
-        if (container == vr::k_ulInvalidPropertyContainer)
-            return container;
-        vr::ETrackedPropertyError error;
-        const auto parent = properties_->GetUint64Property(container, vr::Prop_ParentDriver_Uint64, &error);
-        return error == vr::TrackedProp_Success && parent == vrlink ? container : vr::k_ulInvalidPropertyContainer;
+        return gxr::identity::HasVrlinkParent(*properties_, container, vrlink)
+            ? container : vr::k_ulInvalidPropertyContainer;
     }
 
     std::string Serial(vr::PropertyContainerHandle_t container) const
@@ -324,9 +309,7 @@ private:
     {
         if (device.changeCount && Serial(device.container) == device.serial) {
             const auto vrlink = manager_->GetDriverHandle("vrlink");
-            vr::ETrackedPropertyError error;
-            const auto parent = properties_->GetUint64Property(device.container, vr::Prop_ParentDriver_Uint64, &error);
-            if (vrlink != vr::k_ulInvalidDriverHandle && error == vr::TrackedProp_Success && parent == vrlink)
+            if (gxr::identity::HasVrlinkParent(*properties_, device.container, vrlink))
                 UndoChanges(device, 0);
         }
         device = {};
@@ -337,8 +320,9 @@ private:
         const auto& config = settings_.values;
         Log("Admitted original xrvst2ue headset from VRLink");
         if (config.nativeIdentity) {
-            Set(device, vr::Prop_ModelNumber_String, "Galaxy XR");
-            Set(device, vr::Prop_ManufacturerName_String, "Samsung");
+            gxr::identity::ApplyHmdIdentity([&](vr::ETrackedDeviceProperty property, const char* value) {
+                return Set(device, property, value);
+            });
             Set(device, vr::Prop_NamedIconPathDeviceReady_String, kReadyIcon);
         }
         if (config.nativeInputProfile)
