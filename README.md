@@ -2,9 +2,54 @@
 
 # Galaxy XR Driver
 
-Use your Samsung Galaxy XR as a proper SteamVR headset over Steam Link: correct headset identity, working controllers, native panel resolution, and image processing before the stream is encoded.
+Use your Samsung Galaxy XR with SteamVR over patched Steam Link. The driver supplies Galaxy XR identity, controller profiles, and a configurable render resolution. The Windows build also includes controller pose correction and image processing before encoding.
 
-It is a fork of [CustomHeadsetOpenVR by sboys3](https://github.com/sboys3/CustomHeadsetOpenVR) and installs as its own vendor driver (`GalaxyXRNative`), so it can live next to the original and be switched with one click.
+This fork of [CustomHeadsetOpenVR by sboys3](https://github.com/sboys3/CustomHeadsetOpenVR) registers as `GalaxyXRNative`.
+
+## Linux SteamVR
+
+### How the Linux driver works
+
+The Linux x86-64 build is a native OpenVR add-on loaded by SteamVR’s `vrserver`. Valve’s VRLink driver handles the connection to the patched Steam Link app on the headset. Once SteamVR reports a connected headset with the original `xrvst2ue` model and confirms that VRLink owns it, `GalaxyXRNative` applies the Samsung Galaxy XR identity and points the headset and physical Galaxy XR controllers at the bundled input profiles. Index controllers, Lighthouse trackers, and native hands keep their own bindings.
+
+The add-on requests **3552 × 3840 per eye** by default through SteamVR’s OpenVR driver interface. SteamVR’s global and per-game render scaling still applies. The GTK Companion can change the requested dimensions, identity, and controller profile settings in `~/.config/GalaxyXR/CustomHeadset/settings.json`. Restart SteamVR after saving.
+
+The Linux build covers identity, native input resources, and the render-size request. Shader and encoder tuning, trigger and pose corrections, and LinkFT face tracking still need separate Linux work. The OpenVR fixture exercises the driver’s behavior. Live testing with Linux SteamVR and the Galaxy XR is still pending.
+
+### Build the driver and Companion on Fedora
+
+Install the build dependencies on Fedora x86-64.
+
+```sh
+sudo dnf install gcc-c++ cmake make python3
+```
+
+Run the build from the repository root.
+
+```sh
+build_dir=../builds/GalaxyXR-Driver/build/linux
+package_dir=../builds/GalaxyXR-Driver/output/GalaxyXRNative-Linux-x86_64
+
+cmake -S GalaxyXRDriver -B "$build_dir" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$build_dir" --parallel
+ctest --test-dir "$build_dir" --output-on-failure
+cmake --install "$build_dir" --prefix "$(realpath -m "$package_dir")"
+```
+
+The output folder contains `bin/linux64/driver_GalaxyXRNative.so`, the SteamVR manifest, the input resources, and the Companion launcher.
+
+### Register the add-on
+
+First verify the patched Steam Link app can connect to native SteamVR on your Linux PC. Close SteamVR, then launch the Companion from the build output.
+
+```sh
+sudo dnf install python3-gobject gtk4
+"$package_dir/galaxyxr-companion"
+```
+
+Select the SteamVR installation if it was installed in a custom library, then click **Register add-on**. Start SteamVR and enable **GalaxyXRNative** under **Manage Add-ons** if needed. See the [Linux setup guide](GalaxyXRDriver/linux/README.md) for terminal registration and what to check in `vrserver.txt`.
+
+The setup and feature notes below describe the Windows build.
 
 ## ⚠️ Required: patched Steam Link builds
 
