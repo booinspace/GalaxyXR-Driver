@@ -307,6 +307,32 @@ int main(int argc, char** argv)
     Check(runtime.renderCalls == 3 && runtime.Get(0, vr::Prop_ModelNumber_String) == "xrvst2ue",
         "GalaxyXRNative changed devices while the neutral companion was enabled");
     provider->Cleanup();
+
+    Runtime fallbackRuntime;
+    Check(provider->Init(&fallbackRuntime) == vr::VRInitError_None, "driver failed to start for missing-model test");
+    fallbackRuntime.Seed(0, vr::TrackedDeviceClass_HMD, Runtime::kVrlink, "generic", "");
+    fallbackRuntime.Set(0, vr::Prop_DriverVersion_String, "SL,qvlclient;quest3;2.0.25.2532");
+    Poll(*provider);
+    Check(fallbackRuntime.Get(0, vr::Prop_ModelNumber_String).empty() && fallbackRuntime.renderCalls == 0,
+        "generic Steam Link headset was misidentified as Galaxy XR");
+    fallbackRuntime.Set(0, vr::Prop_DriverVersion_String, "SL,qvlclient;xrvst2ue;2.0.25.2532");
+    Poll(*provider);
+    Check(fallbackRuntime.Get(0, vr::Prop_ModelNumber_String) == "Galaxy XR"
+            && fallbackRuntime.Get(0, vr::Prop_ManufacturerName_String) == "Samsung"
+            && fallbackRuntime.renderCalls == 1,
+        "Galaxy XR client with missing HMD model was not identified");
+    fallbackRuntime.poses[0].bDeviceIsConnected = false;
+    Poll(*provider);
+    Check(fallbackRuntime.Get(0, vr::Prop_ModelNumber_String).empty()
+            && fallbackRuntime.Get(0, vr::Prop_ManufacturerName_String).empty(),
+        "missing-model Galaxy XR identity was not restored on disconnect");
+    fallbackRuntime.Seed(0, vr::TrackedDeviceClass_HMD, Runtime::kVrlink, "other", "Quest 3");
+    fallbackRuntime.Set(0, vr::Prop_DriverVersion_String, "SL,qvlclient;xrvst2ue;2.0.25.2532");
+    Poll(*provider);
+    Check(fallbackRuntime.Get(0, vr::Prop_ModelNumber_String) == "Quest 3"
+            && fallbackRuntime.renderCalls == 1,
+        "conflicting HMD model was overwritten by Galaxy XR identity");
+    provider->Cleanup();
     Check(dlclose(module) == 0, "driver could not unload");
     std::cout << "Linux OpenVR factory, Galaxy XR admission, native profiles, render size and restoration passed\n";
 }
