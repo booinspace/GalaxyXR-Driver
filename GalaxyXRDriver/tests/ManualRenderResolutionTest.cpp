@@ -1,5 +1,5 @@
 // Exercise the production parser and resolution writer using isolated files and fake SteamVR I/O.
-#include "Config/Config.h"
+#include "Config/GalaxyXRCoreSettings.h"
 #include "Config/SdrColorPolicy.h"
 #include "Config/DebugModePolicy.h"
 #include "Config/GameLinkLayoutPolicy.h"
@@ -20,6 +20,7 @@ bool hasLoggedConfigFileNotFound = false;
 std::string testFolder;
 std::string GetConfigFolder() { return testFolder; }
 void DriverLog(const char*, ...) {}
+namespace gxr { namespace frameconfig { inline void PublishLocked() {} } }
 #include "ParseConfig.generated.h"
 std::map<std::string, int> writes;
 std::vector<std::string> restores;

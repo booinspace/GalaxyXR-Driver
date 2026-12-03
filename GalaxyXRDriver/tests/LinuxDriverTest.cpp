@@ -333,6 +333,36 @@ int main(int argc, char** argv)
             && fallbackRuntime.renderCalls == 1,
         "conflicting HMD model was overwritten by Galaxy XR identity");
     provider->Cleanup();
+
+    Runtime gameLinkRuntime;
+    WriteSettings(config, R"({"galaxyXr":{"nativeInputProfile":false,"gameLinkLayout":true}})");
+    gameLinkRuntime.Seed(0, vr::TrackedDeviceClass_HMD, Runtime::kVrlink, "galaxy", "xrvst2ue");
+    gameLinkRuntime.Seed(1, vr::TrackedDeviceClass_Controller, Runtime::kVrlink, "SamsungVST-Controller-Left", "Left");
+    gameLinkRuntime.Seed(2, vr::TrackedDeviceClass_Controller, Runtime::kVrlink, "VRLINKQ_Hand_Left", "Hand");
+    Check(provider->Init(&gameLinkRuntime) == vr::VRInitError_None, "driver failed to start with Game Link bindings");
+    provider->RunFrame();
+    Check(gameLinkRuntime.Get(1, vr::Prop_ControllerType_String) == "samsung_touch"
+            && gameLinkRuntime.Get(1, vr::Prop_InputProfilePath_String)
+                == "{GalaxyXRNative}/input/samsung_touch/samsung_touch_profile.json"
+            && gameLinkRuntime.Get(0, vr::Prop_InputProfilePath_String) == "{original}/input/old.json"
+            && gameLinkRuntime.Get(2, vr::Prop_InputProfilePath_String) == "{original}/input/old.json",
+        "Game Link profile was not restricted to physical Galaxy XR controllers");
+    Poll(*provider);
+    Check(gameLinkRuntime.Get(1, vr::Prop_ControllerType_String) == "samsung_touch"
+            && gameLinkRuntime.renderCalls == 1,
+        "applying the public identity invalidated a legacy Galaxy XR session");
+    provider->Cleanup();
+    Check(gameLinkRuntime.Get(1, vr::Prop_ControllerType_String).empty()
+            && gameLinkRuntime.Get(1, vr::Prop_InputProfilePath_String) == "{original}/input/old.json",
+        "Game Link controller bindings were not restored on cleanup");
+
+    WriteSettings(config, R"({"galaxyXr":{"controllerBypass":true,"gameLinkLayout":true}})");
+    Check(provider->Init(&gameLinkRuntime) == vr::VRInitError_None, "driver failed to restart with controller bypass");
+    provider->RunFrame();
+    Check(gameLinkRuntime.Get(1, vr::Prop_ControllerType_String).empty(),
+        "Game Link bindings overrode controller bypass");
+    provider->Cleanup();
+
     Check(dlclose(module) == 0, "driver could not unload");
     std::cout << "Linux OpenVR factory, Galaxy XR admission, native profiles, render size and restoration passed\n";
 }

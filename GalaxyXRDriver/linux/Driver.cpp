@@ -1,7 +1,7 @@
 #include "openvr_driver.h"
 #include <nlohmann/json.hpp>
 
-#include "../src/Config/Config.h"
+#include "../src/Config/GalaxyXRCoreSettings.h"
 #include "../src/Driver/GalaxyXRDeviceIdentity.h"
 
 #include <array>
@@ -17,7 +17,6 @@ namespace {
 
 constexpr auto kPollInterval = std::chrono::milliseconds(250);
 constexpr auto kHmdProfile = "{GalaxyXRNative}/input/galaxy_xr_hmd_profile.json";
-constexpr auto kControllerProfile = "{GalaxyXRNative}/input/galaxy_xr_controller_profile.json";
 constexpr auto kReadyIcon = "{GalaxyXRNative}/icons/galaxy_xr/headset_galaxy_xr_status_ready.png";
 
 using json = nlohmann::json;
@@ -60,32 +59,10 @@ Settings ReadSettings()
     }
 
     auto& config = settings.values;
-    for (const auto& [key, field] : {
-             std::pair{"nativeIdentity", &config.nativeIdentity},
-             std::pair{"nativeInputProfile", &config.nativeInputProfile},
-             std::pair{"nativeResolution", &config.nativeResolution},
-             std::pair{"controllerBypass", &config.controllerBypass}}) {
-        const auto value = section->find(key);
-        if (value == section->end())
-            continue;
-        if (!value->is_boolean()) {
-            settings.valid = false;
-            return settings;
-        }
-        *field = value->get<bool>();
-    }
-
-    for (const auto& [key, field] : {
-             std::pair{"renderWidth", &config.renderWidth},
-             std::pair{"renderHeight", &config.renderHeight}}) {
-        const auto value = section->find(key);
-        if (value == section->end())
-            continue;
-        if (value->is_number_integer() && *value >= 1 && *value <= 16384)
-            *field = value->get<int>();
-        else
-            config.nativeResolution = false;
-    }
+    const auto issues = gxr::ReadGalaxyXRCoreSettings(*section, config);
+    settings.valid = !issues.invalidToggle;
+    if (issues.invalidRenderWidth || issues.invalidRenderHeight)
+        config.nativeResolution = false;
 
     // shortcut: the OpenVR setter updates both axes together. Leave both to VRLink if
     // the user supplied any expert render dimension, until both live axes can be read.
@@ -108,6 +85,7 @@ struct Device {
     std::string serial;
     std::array<PropertyChange, 4> changes;
     std::size_t changeCount = 0;
+    bool matchedOriginalHmdModel = false;
 };
 
 //! @brief Applies Galaxy XR properties through the public SteamVR driver interfaces.
@@ -187,7 +165,11 @@ public:
             : properties_->GetStringProperty(headsetContainer, vr::Prop_ModelNumber_String);
         const auto driverVersion = headsetSerial.empty() ? std::string()
             : properties_->GetStringProperty(headsetContainer, vr::Prop_DriverVersion_String);
-        const bool galaxyModel = gxr::identity::MatchesPolledHeadset(model, driverVersion);
+        // Legacy clients can expose only the original model. Keep the same
+        // admitted device after our own identity write hides that evidence.
+        const bool galaxyModel = gxr::identity::MatchesPolledHeadset(model, driverVersion)
+            || (headset.matchedOriginalHmdModel && model == gxr::identity::kModel
+                && driverVersion.empty());
         if (headset.container != vr::k_ulInvalidPropertyContainer
             && !galaxyModel)
             Restore(headset);
@@ -197,6 +179,7 @@ public:
             && galaxyModel) {
             headset.container = headsetContainer;
             headset.serial = headsetSerial;
+            headset.matchedOriginalHmdModel = model == gxr::identity::kOriginalModel;
             ApplyHeadset(headset);
         }
         if (headset.container == vr::k_ulInvalidPropertyContainer && reportedModel_ != model) {
@@ -343,10 +326,12 @@ private:
             Set(device, vr::Prop_RenderModelName_String, "{GalaxyXRNative}/rendermodels/vst_controller_left");
         if (settings_.values.nativeIdentity && role == vr::TrackedControllerRole_RightHand)
             Set(device, vr::Prop_RenderModelName_String, "{GalaxyXRNative}/rendermodels/vst_controller_right");
-        if (settings_.values.nativeInputProfile) {
+        if (settings_.values.nativeInputProfile || settings_.values.gameLinkLayout) {
+            const auto profile = gxr::identity::ControllerInputProfile(settings_.values.gameLinkLayout);
+            const auto path = std::string("{GalaxyXRNative}") + profile.profilePath;
             const auto first = device.changeCount;
-            if (!Set(device, vr::Prop_InputProfilePath_String, kControllerProfile)
-                || !Set(device, vr::Prop_ControllerType_String, "galaxy_xr_controller"))
+            if (!Set(device, vr::Prop_InputProfilePath_String, path.c_str())
+                || !Set(device, vr::Prop_ControllerType_String, profile.controllerType))
                 UndoChanges(device, first);
         }
     }

@@ -1,6 +1,6 @@
 // Execute the actual ConfigLoader parser against build-only fixtures. Each
 // process models a fresh install; the runner never reads live settings.
-#include "Config/Config.h"
+#include "Config/GalaxyXRCoreSettings.h"
 #include "Config/SdrColorPolicy.h"
 #include "Config/DebugModePolicy.h"
 #include "Config/ControllerMasterPolicy.h"

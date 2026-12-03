@@ -1,3 +1,4 @@
+#include "GalaxyXRCoreSettings.h"
 #include "ConfigLoader.h"
 #include <map>
 #include <algorithm>
@@ -426,14 +427,8 @@ void ConfigLoader::ParseConfig(){
 		}
 		if(data["galaxyXr"].is_object()){
 			json galaxyXrData = data["galaxyXr"];
-			if(galaxyXrData["nativeIdentity"].is_boolean()){
-				newConfig.galaxyXr.nativeIdentity = galaxyXrData["nativeIdentity"].get<bool>();
-			}
 			if(galaxyXrData["renderModelVariant"].is_string()){
 				newConfig.galaxyXr.renderModelVariant = galaxyXrData["renderModelVariant"].get<std::string>();
-			}
-			if(galaxyXrData["nativeInputProfile"].is_boolean()){
-				newConfig.galaxyXr.nativeInputProfile = galaxyXrData["nativeInputProfile"].get<bool>();
 			}
 			if(galaxyXrData["synthesizeGripTouch"].is_boolean()){
 				newConfig.galaxyXr.synthesizeGripTouch = galaxyXrData["synthesizeGripTouch"].get<bool>();
@@ -441,19 +436,14 @@ void ConfigLoader::ParseConfig(){
 			if(galaxyXrData["gripTouchThreshold"].is_number()){
 				newConfig.galaxyXr.gripTouchThreshold = galaxyXrData["gripTouchThreshold"].get<double>();
 			}
-			if(galaxyXrData["nativeResolution"].is_boolean()){
-				newConfig.galaxyXr.nativeResolution = galaxyXrData["nativeResolution"].get<bool>();
-			}
-			// 2026-10-14: validate before converting, including oversized JSON integers.
-			for(const char* key : {"renderWidth", "renderHeight"}){
-				const auto& value = galaxyXrData[key];
-				if(value.is_number_integer() && value >= 1 && value <= 16384){
-					(key == std::string("renderWidth") ? newConfig.galaxyXr.renderWidth
-						: newConfig.galaxyXr.renderHeight) = value.get<int>();
-				}else if(!value.is_null()){
+			const auto coreIssues = gxr::ReadGalaxyXRCoreSettings(galaxyXrData, newConfig.galaxyXr);
+			const auto logRejectedDimension = [&](const char* key, bool invalid){
+				if(invalid && !galaxyXrData[key].is_null()){
 					DriverLog("Config: rejected galaxyXr.%s; expected a whole number from 1 to 16384 pixels. The request was not applied; correct it in Driver Settings.", key);
 				}
-			}
+			};
+			logRejectedDimension("renderWidth", coreIssues.invalidRenderWidth);
+			logRejectedDimension("renderHeight", coreIssues.invalidRenderHeight);
 			if(galaxyXrData["streamQuality"].is_string()){
 				newConfig.galaxyXr.streamQuality = galaxyXrData["streamQuality"].get<std::string>();
 			}
@@ -544,12 +534,6 @@ void ConfigLoader::ParseConfig(){
 			}
 			if(galaxyXrData["officialComponents"].is_boolean()){
 				newConfig.galaxyXr.officialComponents = galaxyXrData["officialComponents"].get<bool>();
-			}
-			if(galaxyXrData["controllerBypass"].is_boolean()){
-				newConfig.galaxyXr.controllerBypass = galaxyXrData["controllerBypass"].get<bool>();
-			}
-			if(galaxyXrData["gameLinkLayout"].is_boolean()){
-				newConfig.galaxyXr.gameLinkLayout = galaxyXrData["gameLinkLayout"].get<bool>();
 			}
 			if(galaxyXrData["meshOffsetXCm"].is_number()){
 				newConfig.galaxyXr.meshOffsetXCm = galaxyXrData["meshOffsetXCm"].get<double>();

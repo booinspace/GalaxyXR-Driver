@@ -38,6 +38,18 @@ inline bool HasVrlinkParent(vr::CVRPropertyHelpers& properties,
         && vrlink != vr::k_ulInvalidDriverHandle && parent == vrlink;
 }
 
+struct ControllerInputIdentity {
+    const char* profilePath;
+    const char* controllerType;
+};
+
+inline ControllerInputIdentity ControllerInputProfile(bool gameLink)
+{
+    if (gameLink)
+        return {"/input/samsung_touch/samsung_touch_profile.json", "samsung_touch"};
+    return {"/input/galaxy_xr_controller_profile.json", "galaxy_xr_controller"};
+}
+
 template <typename WriteProperty>
 bool ApplyHmdIdentity(WriteProperty write)
 {

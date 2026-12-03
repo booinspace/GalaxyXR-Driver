@@ -1484,9 +1484,10 @@ void GalaxyXRControllerShim::ApplyIdentity(){
 		// Game Link layout: Samsung's own input profile and controller type, the
 		// identity its PC driver gives the controllers. its remapping tells
 		// Touch-authored games they talk to a Touch, like Game Link does.
-		std::string profile = "{" + driverConfigLoader.info.driverName + "}/input/samsung_touch/samsung_touch_profile.json";
+		const auto input = gxr::identity::ControllerInputProfile(true);
+		const auto profile = "{" + driverConfigLoader.info.driverName + "}" + input.profilePath;
 		bool wroteProfile = SetStringIfDifferent(container, vr::Prop_InputProfilePath_String, profile);
-		bool wroteType = SetStringIfDifferent(container, vr::Prop_ControllerType_String, "samsung_touch");
+		bool wroteType = SetStringIfDifferent(container, vr::Prop_ControllerType_String, input.controllerType);
 		if(wroteProfile || wroteType){
 			DriverLog("GalaxyXRControllerShim: Samsung input profile applied for %s (Game Link layout)", serial.c_str());
 		}
@@ -1502,9 +1503,10 @@ void GalaxyXRControllerShim::ApplyIdentity(){
 		// /pose/raw bindings use. note: the official remapping has no
 		// oculus_touch layout, so user-made custom Touch bindings do not
 		// auto-carry; per-game rebinding may be needed.
-		std::string profile = "{" + driverConfigLoader.info.driverName + "}/input/galaxy_xr_controller_profile.json";
+		const auto input = gxr::identity::ControllerInputProfile(false);
+		const auto profile = "{" + driverConfigLoader.info.driverName + "}" + input.profilePath;
 		bool wroteProfile = SetStringIfDifferent(container, vr::Prop_InputProfilePath_String, profile);
-		bool wroteType = SetStringIfDifferent(container, vr::Prop_ControllerType_String, "galaxy_xr_controller");
+		bool wroteType = SetStringIfDifferent(container, vr::Prop_ControllerType_String, input.controllerType);
 		if(wroteProfile || wroteType){
 			DriverLog("GalaxyXRControllerShim: native input profile applied for %s", serial.c_str());
 		}
