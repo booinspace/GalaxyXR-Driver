@@ -5631,6 +5631,60 @@ Fixes throws that come out weak or die mid-air: field data shows the input relea
       <trans-unit id="linux-companion-023" datatype="html">
         <source>Request a custom SteamVR render size</source>
       </trans-unit>
+      <trans-unit id="linux-companion-reload-settings" datatype="html">
+        <source>Reload saved settings</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-load-defaults" datatype="html">
+        <source>Load defaults</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-defaults-staged" datatype="html">
+        <source>Defaults loaded into the form. Save settings to apply them.</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-gamelink-bindings" datatype="html">
+        <source>Use Game Link controller bindings</source>
+      </trans-unit>
+      <trans-unit id="linux-companion-gamelink-bindings-tip" datatype="html">
+        <source>Uses Samsung's controller input profile. Requires a SteamVR restart.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-01" datatype="html">
+        <source>SteamVR's configuration folder could not be found.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-02" datatype="html">
+        <source>Close SteamVR before applying stream settings.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-03" datatype="html">
+        <source>Steam Link stream settings</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-04" datatype="html">
+        <source>Encode width (pixels)</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-05" datatype="html">
+        <source>Transport width (pixels)</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-06" datatype="html">
+        <source>Target bitrate (Mbit/s)</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-07" datatype="html">
+        <source>These settings apply to Steam Link on this PC. Requires a SteamVR restart.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-08" datatype="html">
+        <source>Apply stream overrides</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-09" datatype="html">
+        <source>Restore previous stream settings</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-10" datatype="html">
+        <source>Last logged encoder surface: {width} × {height}</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-11" datatype="html">
+        <source>Last nonempty log sample: {frames} frames, {late} late</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-12" datatype="html">
+        <source>Stream settings saved. Start SteamVR to use them.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-13" datatype="html">
+        <source>Steam Link settings must be a JSON object.</source>
+      </trans-unit>
       <trans-unit id="linux-companion-024" datatype="html">
         <source>Save settings</source>
       </trans-unit>
@@ -5699,6 +5753,90 @@ Fixes throws that come out weak or die mid-air: field data shows the input relea
       </trans-unit>
       <trans-unit id="linux-companion-046" datatype="html">
         <source>pixels per eye</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-001" datatype="html">
+        <source>Use Steam Link sharpening</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-002" datatype="html">
+        <source>Sharpening strength (%)</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-003" datatype="html">
+        <source>Apply sharpening</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-004" datatype="html">
+        <source>Settings request {encode} px encode width, {transport} px transport width, and {bitrate} Mbit/s.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-005" datatype="html">
+        <source>Last logged views: inner {w} × {h}, outer {ow} × {oh}</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-006" datatype="html">
+        <source>Encoder slices: {slices}</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-007" datatype="html">
+        <source>Headset refresh: {hz:.2f} Hz</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-008" datatype="html">
+        <source>Sharpening settings saved. Start SteamVR to use them.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-010" datatype="html">
+        <source>CBR</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-011" datatype="html">
+        <source>VBR</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-diagnostics-012" datatype="html">
+        <source>Encoder rate control: {mode}</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-001" datatype="html">
+        <source>Close SteamVR before starting it with queued stream settings.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-002" datatype="html">
+        <source>Steam could not be found.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-003" datatype="html">
+        <source>Encode width request (pixels)</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-004" datatype="html">
+        <source>Transport view width (pixels)</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-005" datatype="html">
+        <source>Recommended bandwidth (Mbit/s)</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-006" datatype="html">
+        <source>Automatic bitrate</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-007" datatype="html">
+        <source>Automatic transport width</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-008" datatype="html">
+        <source>Save for next SteamVR launch</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-009" datatype="html">
+        <source>Discard queued settings</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-010" datatype="html">
+        <source>Copy Steam launch hook</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-011" datatype="html">
+        <source>Saved SteamVR requests: {encode} px encode width, {transport} px transport width, {target} Mbit/s target, {recommended} Mbit/s recommended.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-012" datatype="html">
+        <source>Changes queued. After closing SteamVR, start it here or use the Steam launch hook.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-013" datatype="html">
+        <source>Changes queued for the next SteamVR launch.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-014" datatype="html">
+        <source>Launch hook copied. In SteamVR’s Steam launch options, replace the single %command% with the copied text.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-015" datatype="html">
+        <source>SteamVR launch requested.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-016" datatype="html">
+        <source>Previous stream settings restored.</source>
+      </trans-unit>
+      <trans-unit id="linux-stream-queue-017" datatype="html">
+        <source>Queued settings discarded.</source>
       </trans-unit>
     </body>
   </file>

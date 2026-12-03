@@ -1,0 +1,12 @@
+# Resolve the command at install time so cmake --install --prefix also works.
+set(companion_exec "${CMAKE_INSTALL_PREFIX}/@gxr_package_dir@/galaxyxr-companion")
+string(REPLACE "%" "%%" companion_exec "${companion_exec}")
+foreach(character "\\" "\"" "$" "`")
+    string(REPLACE "${character}" "\\${character}" companion_exec "${companion_exec}")
+endforeach()
+# The desktop-entry parser decodes backslashes before parsing Exec.
+string(REPLACE "\\" "\\\\" companion_exec "${companion_exec}")
+set(desktop_entry "@CMAKE_CURRENT_BINARY_DIR@/com.sboys3.GalaxyXRCompanionLinux.desktop")
+configure_file("@CMAKE_CURRENT_SOURCE_DIR@/linux/com.sboys3.GalaxyXRCompanionLinux.desktop.in"
+    "${desktop_entry}" @ONLY)
+file(INSTALL "${desktop_entry}" DESTINATION "${CMAKE_INSTALL_PREFIX}/share/applications")

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Galaxy XR Companion
+Exec="@companion_exec@"
+Icon=com.sboys3.GalaxyXRCompanionLinux
+Terminal=false
+Categories=Settings;HardwareSettings;
