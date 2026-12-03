@@ -1,0 +1,17 @@
+{
+  "source": "builtin",
+  "applications": [
+    {
+      "app_key": "org.galaxyxr.companion.dashboard",
+      "launch_type": "binary",
+      "binary_path_linux": "bin/linux64/galaxyxr-dashboard",
+      "is_dashboard_overlay": true,
+      "strings": {
+        "en_us": {
+          "name": "Galaxy XR Companion",
+          "description": "Steam Link encoder settings and diagnostics"
+        }
+      }
+    }
+  ]
+}

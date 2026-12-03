@@ -41,6 +41,25 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ../ThirdParty/json/include ../ThirdParty/openvr/headers)
     install(TARGETS galaxyxr-stream-settings RUNTIME DESTINATION "${gxr_binary_dir}")
 
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(GXR_CAIRO QUIET IMPORTED_TARGET cairo)
+    endif()
+    if(GXR_CAIRO_FOUND)
+        set(gxr_openvr_library "${GXR_SOURCE_ROOT}/ThirdParty/openvr/lib/linux64/libopenvr_api.so")
+        add_executable(galaxyxr-dashboard linux/Dashboard.cpp)
+        target_compile_features(galaxyxr-dashboard PRIVATE cxx_std_17)
+        target_include_directories(galaxyxr-dashboard SYSTEM PRIVATE
+            ../ThirdParty/json/include ../ThirdParty/openvr/headers)
+        target_link_libraries(galaxyxr-dashboard PRIVATE "${gxr_openvr_library}" PkgConfig::GXR_CAIRO)
+        set_target_properties(galaxyxr-dashboard PROPERTIES INSTALL_RPATH "$ORIGIN")
+        install(TARGETS galaxyxr-dashboard RUNTIME DESTINATION "${gxr_binary_dir}")
+        install(FILES "${gxr_openvr_library}" DESTINATION "${gxr_binary_dir}")
+        install(FILES linux/galaxyxr-dashboard.vrmanifest DESTINATION "${gxr_package_dir}")
+        install(FILES ../GalaxyXRDriverGUI/src-tauri/icons/icon.png
+            DESTINATION "${gxr_package_dir}" RENAME galaxyxr-dashboard.png)
+    endif()
+
     # Keep the canonical version and resource tree shared with the Windows vendor build.
     set(manifest "${CMAKE_CURRENT_SOURCE_DIR}/DriverFiles/driver.vrdrivermanifest")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${manifest}")

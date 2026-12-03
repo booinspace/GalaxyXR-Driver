@@ -164,6 +164,33 @@ class CompanionTest(unittest.TestCase):
         write_json(snapshot, {**status, "peak_bps": "250Mbps"})
         self.assertEqual(companion.encoder_status(snapshot, self.proc), (None, False))
 
+    def test_dashboard_reads_allocated_requests_and_pending_edits(self):
+        config = self.root / "steam-config"
+        write_json(self.registry, {"config": [str(config)]})
+        write_json(config / "steamvr.vrsettings",
+                   {"driver_vrlink": {"targetBandwidth": 200, "recommendedBandwidthMbit": 250}})
+        pending = self.settings.with_name("linux-stream-pending.json")
+        write_json(pending, {"targetBandwidth": 240})
+        with mock.patch.dict(os.environ, {"HOME": str(self.root), "VR_PATHREG_OVERRIDE": str(self.registry)}):
+            status = companion.dashboard_command(self.root, "--dashboard-status", [])
+            self.assertTrue(status["pending"])
+            self.assertEqual(status["requests"]["targetBandwidth"], 240)
+            self.assertEqual(status["requests"]["recommendedBandwidthMbit"], 250)
+            self.assertEqual(status["limits"]["streamFormatWidth"], (1, 1536))
+            self.assertEqual(status["requests"]["renderWidth"], 3552)
+            self.assertEqual(status["requests"]["brightness"], 1.0)
+            companion.dashboard_command(self.root, "--dashboard-save", ['{"renderHeight":3600}'])
+            companion.dashboard_command(self.root, "--dashboard-save", ['{"enabled":true,"vibrance":-12,"gamma":2.35}'])
+            self.assertEqual(companion.load_settings(self.settings)[0]["renderHeight"], 3600)
+            self.assertEqual(companion.load_color_settings(self.settings)["vibrance"], -12)
+            self.assertEqual(companion.load_color_settings(self.settings)["gamma"], 2.35)
+            companion.update_settings(self.settings, {"galaxyXr": {"vrlinkExtraKeys": {"renderWidth": 3200}}})
+            with self.assertRaisesRegex(ValueError, "Expert settings"):
+                companion.dashboard_command(self.root, "--dashboard-save", ['{"renderWidth":3500}'])
+            with self.assertRaises(ValueError):
+                companion.dashboard_command(self.root, "--dashboard-save", ['{"10bit": 2}'])
+        self.assertEqual(companion.read_object(pending), {"targetBandwidth": 240})
+
     def test_save_only_edited_fields(self):
         write_json(self.settings, {"galaxyXr": {"renderWidth": 3200, "streamQuality": "ultra"},
                                   "future": {"keep": [1, 2]}})

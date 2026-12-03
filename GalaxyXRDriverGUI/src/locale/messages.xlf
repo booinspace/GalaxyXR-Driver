@@ -5913,6 +5913,144 @@ Fixes throws that come out weak or die mid-air: field data shows the input relea
       <trans-unit id="linux-encoder-011" datatype="html">
         <source>Diagnostics launch options copied. Add them to SteamVR’s Steam launch options.</source>
       </trans-unit>
+      <trans-unit id="linux-dashboard-001" datatype="html">
+        <source>Invalid dashboard command.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-002" datatype="html">
+        <source>Invalid dashboard stream settings.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-003" datatype="html">
+        <source>Enable SteamVR dashboard panel</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-004" datatype="html">
+        <source>Galaxy XR Companion is available in the SteamVR dashboard.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-005" datatype="html">
+        <source>SteamVR dashboard registration failed. Open SteamVR and try again.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-006" datatype="html">
+        <source>Could not open Companion settings.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-007" datatype="html">
+        <source>Could not read Companion settings.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-008" datatype="html">
+        <source>Steam Link encoder</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-009" datatype="html">
+        <source>Revert edits</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-010" datatype="html">
+        <source>Changes queued. Start SteamVR through the Companion or its Steam launch hook.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-011" datatype="html">
+        <source>Edits apply on the next SteamVR launch.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-012" datatype="html">
+        <source>Current capture</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-013" datatype="html">
+        <source>Last capture</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-014" datatype="html">
+        <source>Vulkan targets: %.1f Mbit/s average · %.1f Mbit/s peak</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-015" datatype="html">
+        <source>Encoder diagnostics appear after a Vulkan capture.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-016" datatype="html">
+        <source>Set</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-017" datatype="html">
+        <source>Queued. Use Companion Start SteamVR or its Steam launch hook.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-018" datatype="html">
+        <source>Saved for next SteamVR launch.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-019" datatype="html">
+        <source>Encode width request</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-020" datatype="html">
+        <source>Transport view width</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-021" datatype="html">
+        <source>Target bitrate</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-022" datatype="html">
+        <source>Recommended bandwidth</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-023" datatype="html">
+        <source>Steam Link encoder settings and diagnostics</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-start-steamvr" datatype="html">
+        <source>Open SteamVR before enabling the dashboard panel.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-wait-headset" datatype="html">
+        <source>Waiting for the SteamVR headset.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-001" datatype="html">
+        <source>The desktop clipboard is unavailable. Use the desktop Companion to copy launch options.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-002" datatype="html">
+        <source>Launch options copied to the desktop clipboard.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-003" datatype="html">
+        <source>Desktop Companion opened.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-004" datatype="html">
+        <source>Expert settings control the SteamVR render size.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-005" datatype="html">
+        <source>Last logged encoder surface</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-006" datatype="html">
+        <source>Inner and outer views</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-007" datatype="html">
+        <source>Last frame sample</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-008" datatype="html">
+        <source>frames</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-009" datatype="html">
+        <source>late</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-010" datatype="html">
+        <source>Headset refresh</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-011" datatype="html">
+        <source>Encoder slices</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-012" datatype="html">
+        <source>Encoder rate control</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-013" datatype="html">
+        <source>GalaxyXRNative is registered.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-014" datatype="html">
+        <source>GalaxyXRNative registration is required.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-015" datatype="html">
+        <source>Vulkan layer</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-016" datatype="html">
+        <source>Copy image processing launch options</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-017" datatype="html">
+        <source>Open desktop Companion</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-018" datatype="html">
+        <source>Use the desktop Companion for add-on registration and SteamVR startup.</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-019" datatype="html">
+        <source>bits luma/chroma</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-020" datatype="html">
+        <source>Vulkan keyframe budget</source>
+      </trans-unit>
+      <trans-unit id="linux-dashboard-tabs-021" datatype="html">
+        <source>bytes</source>
+      </trans-unit>
     </body>
   </file>
 </xliff>

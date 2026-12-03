@@ -199,6 +199,26 @@ selection is currently automatic on this build. The `reqEncMode` setting
 selects transport encryption behavior. The capture displays an I-frame size
 budget when VRLink submits one through Vulkan Video.
 
+### SteamVR dashboard
+
+The Linux build includes a dashboard overlay when the Cairo development
+package is present. On Fedora the build dependency is `cairo-devel`.
+With SteamVR running, open the desktop Companion and select **Enable SteamVR
+dashboard panel** once. SteamVR registers **Galaxy XR Companion** and launches
+it automatically on future starts.
+
+Open **Galaxy XR Companion** from the SteamVR dashboard. **Driver Settings**
+covers identity, controller profiles and render dimensions. **Image Settings**
+covers Vulkan color adjustments and Steam Link sharpening. **Encoder** covers
+width, bitrate, automatic modes and the 10-bit request. **Debug** displays
+the last encoder capture and VRLink log data. **Setup** reports registration
+and copies launch options to the desktop clipboard.
+
+Click a number to enter an exact value, then save the tab. Driver and color
+preferences use the same files as the desktop Companion. Encoder and
+sharpening requests use the same queue. On the next start, launch SteamVR
+through the desktop Companion or its Steam launch hook to apply the queue.
+
 Run the Vulkan fixture with GPU timestamps to measure the standalone color pass
 on a 1536×6144 image and the warp on two 3552×3840 eye images.
 

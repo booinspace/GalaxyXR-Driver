@@ -487,6 +487,73 @@ def stream_log_summary(registry):
     return summary
 
 
+def dashboard_command(package, action, arguments):
+    registry = registry_path()
+    journal = Path.home() / SETTINGS_DIR / "linux-stream-changes.json"
+    settings_path = journal.with_name("settings.json")
+    if action == "--dashboard-save" and len(arguments) == 1:
+        changes = json.loads(arguments[0])
+        if not isinstance(changes, dict) or not changes:
+            raise ValueError(t("Invalid dashboard stream settings."))
+        if changes.keys() <= DEFAULTS.keys():
+            if changes.keys() & {"nativeResolution", "renderWidth", "renderHeight"} and load_settings(settings_path)[1]:
+                raise ValueError(t("Expert settings control the SteamVR render size."))
+            save_settings(settings_path, changes)
+        elif changes.keys() <= COLOR_DEFAULTS.keys():
+            save_color_settings(settings_path, changes)
+        elif changes.keys() <= STREAM_DEFAULTS.keys():
+            return {"queued": edit_stream_requests(package, registry, journal, changes)}
+        else:
+            raise ValueError(t("Invalid dashboard stream settings."))
+        return {"queued": False}
+    if action == "--dashboard-action" and len(arguments) == 1:
+        operation = json.loads(arguments[0])
+        if operation == "discard":
+            discard_pending_stream(journal)
+            return {"message": t("Queued settings discarded.")}
+        if operation == "desktop":
+            subprocess.Popen([str(package / "galaxyxr-companion")], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return {"message": t("Desktop Companion opened.")}
+        if operation == "startup":
+            options = steam_launch_hook(package)
+        elif operation in ("color", "encoder"):
+            if operation == "color" and not color_assets_available(package):
+                raise ValueError(t("Vulkan image processing is unavailable in this package."))
+            register_color_layer(package, color_layer_manifest_path())
+            encoder_snapshot_path().parent.mkdir(parents=True, exist_ok=True)
+            options = vulkan_launch_options(package, color=operation == "color")
+        else:
+            raise ValueError(t("Invalid dashboard command."))
+        copy_dashboard_text(options)
+        return {"message": t("Launch options copied to the desktop clipboard.")}
+    if action not in ("--dashboard-status", "--dashboard-debug") or arguments:
+        raise ValueError(t("Invalid dashboard command."))
+    current = read_object(stream_settings_path(registry)).get("driver_vrlink", {})
+    if not isinstance(current, dict):
+        raise ValueError(t("Steam Link settings must be a JSON object."))
+    pending = read_pending_stream(pending_stream_path(journal))
+    snapshot, live = encoder_status(encoder_snapshot_path())
+    driver, expert = load_settings(settings_path)
+    color = load_color_settings(settings_path)
+    manifest = color_layer_manifest_path()
+    runtimes = registry_paths(registry, "runtime")
+    registered = registry_paths(registry, "external_drivers")
+    return {"requests": {**driver, **color, **saved_stream_requests(current), **pending}, "pending": bool(pending),
+            "limits": {**STREAM_LIMITS, "renderWidth": (1, 16384), "renderHeight": (1, 16384),
+                       "sharpeningStrength": (0, 1),
+                       **{key: spec[1:3] for key, spec in COLOR_FIELDS.items()}},
+            "defaults": {**DEFAULTS, **COLOR_DEFAULTS, "useSharpening": False, "sharpeningStrength": 0.2},
+            "expert": expert, "encoder": snapshot, "current_session": live,
+            "summary": (stream_log_summary(registry) or {}) if action == "--dashboard-debug" else {},
+            "runtime": str(runtimes[0]) if runtimes else "",
+            "driver_registered": any(read_object(path / "driver.vrdrivermanifest").get("name") == DRIVER_NAME
+                                     for path in registered),
+            "layer_registered": color_layer_registered(package, manifest),
+            "layer_loaded": driver_loaded(steamvr_processes(), package / COLOR_LIBRARY),
+            "color_available": color_assets_available(package)}
+
+
 def discard_pending_stream(journal):
     with stream_settings_lock(journal):
         pending_stream_path(journal).unlink(missing_ok=True)
@@ -494,6 +561,26 @@ def discard_pending_stream(journal):
 
 def steam_launch_hook(package):
     return f"{shlex.quote(str(package / 'galaxyxr-companion'))} --before-steamvr %command%"
+
+
+def copy_dashboard_text(value):
+    environment = dict(os.environ)
+    if not environment.get("WAYLAND_DISPLAY") and environment.get("XDG_RUNTIME_DIR"):
+        runtime = Path(environment["XDG_RUNTIME_DIR"])
+        sockets = [p for p in runtime.glob("wayland-*") if p.is_socket()]
+        if len(sockets) == 1:
+            environment["WAYLAND_DISPLAY"] = sockets[0].name
+    for command in (["wl-copy"], ["xclip", "-selection", "clipboard"]):
+        if not shutil.which(command[0]):
+            continue
+        try:
+            result = subprocess.run(command, input=value, text=True, env=environment, timeout=3,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if result.returncode == 0:
+            return
+    raise ValueError(t("The desktop clipboard is unavailable. Use the desktop Companion to copy launch options."))
 
 
 def run_gui():
@@ -620,6 +707,10 @@ def run_gui():
         box.append(encoder_diagnostics)
         copy_encoder = Gtk.Button(label=t("Copy encoder diagnostics launch options"), halign=Gtk.Align.START)
         box.append(copy_encoder)
+        dashboard = driver / "bin/linux64/galaxyxr-dashboard"
+        enable_dashboard = Gtk.Button(label=t("Enable SteamVR dashboard panel"), halign=Gtk.Align.START)
+        if dashboard.is_file():
+            box.append(enable_dashboard)
         apply_stream = Gtk.Button(label=t("Save for next SteamVR launch"))
         restore_stream = Gtk.Button(label=t("Restore previous stream settings"))
         launch_stream = Gtk.Button(label=t("Start SteamVR"))
@@ -685,6 +776,16 @@ def run_gui():
                 window.get_clipboard().set(vulkan_launch_options(driver))
                 stream_notice.set_text(t("Diagnostics launch options copied. Add them to SteamVR’s Steam launch options."))
             except (OSError, ValueError) as error:
+                stream_notice.set_text(str(error))
+
+        def register_dashboard(*_):
+            try:
+                result = subprocess.run([str(dashboard), "--register"], capture_output=True, text=True, timeout=8)
+                if result.returncode:
+                    raise ValueError(result.stderr.strip() or t("SteamVR dashboard registration failed. Open SteamVR and try again."))
+                subprocess.Popen([str(dashboard)], stdin=subprocess.DEVNULL, start_new_session=True)
+                stream_notice.set_text(t("Galaxy XR Companion is available in the SteamVR dashboard."))
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
                 stream_notice.set_text(str(error))
 
         def refresh_stream(*_):
@@ -797,6 +898,7 @@ def run_gui():
         copy_hook.connect("clicked", copy_launch_hook)
         copy_encoder.connect("clicked", copy_encoder_options)
         copy_encoder.set_sensitive((driver / COLOR_LIBRARY).is_file())
+        enable_dashboard.connect("clicked", register_dashboard)
         encoder_watch = GLib.timeout_add_seconds(2, refresh_encoder_periodically)
         window.connect("close-request", stop_encoder_refresh)
         refresh.connect("clicked", refresh_stream)
@@ -1066,6 +1168,14 @@ def run_gui():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in ("--dashboard-status", "--dashboard-debug",
+                                            "--dashboard-save", "--dashboard-action"):
+        try:
+            print(json.dumps(dashboard_command(Path(__file__).resolve().parent, sys.argv[1], sys.argv[2:])))
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            print(json.dumps({"error": str(error)}))
+            raise SystemExit(1) from error
+        raise SystemExit(0)
     if len(sys.argv) > 2 and sys.argv[1] == "--before-steamvr":
         try:
             before_steamvr(Path(__file__).resolve().parent, registry_path(),
