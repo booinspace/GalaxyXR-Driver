@@ -5754,6 +5754,48 @@ Fixes throws that come out weak or die mid-air: field data shows the input relea
       <trans-unit id="linux-companion-046" datatype="html">
         <source>pixels per eye</source>
       </trans-unit>
+      <trans-unit id="linux-image-001" datatype="html">
+        <source>This package does not contain the Galaxy XR Vulkan layer.</source>
+      </trans-unit>
+      <trans-unit id="linux-image-002" datatype="html">
+        <source>A different Galaxy XR Vulkan layer is already registered at {path}.</source>
+      </trans-unit>
+      <trans-unit id="linux-image-003" datatype="html">
+        <source>Vulkan image processing</source>
+      </trans-unit>
+      <trans-unit id="linux-image-004" datatype="html">
+        <source>Enable Vulkan image processing</source>
+      </trans-unit>
+      <trans-unit id="linux-image-005" datatype="html">
+        <source>Apply contrast in linear color space</source>
+      </trans-unit>
+      <trans-unit id="linux-image-006" datatype="html">
+        <source>Affects the composited Steam Link image, including overlays. Requires a SteamVR restart.</source>
+      </trans-unit>
+      <trans-unit id="linux-image-007" datatype="html">
+        <source>Save image settings</source>
+      </trans-unit>
+      <trans-unit id="linux-image-008" datatype="html">
+        <source>Load image defaults</source>
+      </trans-unit>
+      <trans-unit id="linux-image-009" datatype="html">
+        <source>Register Vulkan layer and copy launch options</source>
+      </trans-unit>
+      <trans-unit id="linux-image-010" datatype="html">
+        <source>Vulkan image processing is unavailable in this package.</source>
+      </trans-unit>
+      <trans-unit id="linux-image-011" datatype="html">
+        <source>Vulkan layer loaded in SteamVR.</source>
+      </trans-unit>
+      <trans-unit id="linux-image-012" datatype="html">
+        <source>Vulkan layer registered. Use the launch options to load it in SteamVR.</source>
+      </trans-unit>
+      <trans-unit id="linux-image-013" datatype="html">
+        <source>Vulkan layer registration is required.</source>
+      </trans-unit>
+      <trans-unit id="linux-image-014" datatype="html">
+        <source>Launch options copied. Add them to SteamVR’s Steam launch options, preserving any options you already use.</source>
+      </trans-unit>
       <trans-unit id="linux-stream-diagnostics-001" datatype="html">
         <source>Use Steam Link sharpening</source>
       </trans-unit>
@@ -5837,6 +5879,39 @@ Fixes throws that come out weak or die mid-air: field data shows the input relea
       </trans-unit>
       <trans-unit id="linux-stream-queue-017" datatype="html">
         <source>Queued settings discarded.</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-001" datatype="html">
+        <source>Request 10-bit encoding</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-002" datatype="html">
+        <source>VRLink must also detect 10-bit support on the headset and GPU. Check the captured encoder after reconnecting.</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-003" datatype="html">
+        <source>Copy encoder diagnostics launch options</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-004" datatype="html">
+        <source>No Vulkan encoder capture yet. Use the diagnostics launch options and connect the headset.</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-005" datatype="html">
+        <source>This SteamVR session’s encoder</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-006" datatype="html">
+        <source>Last captured Vulkan encoder</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-007" datatype="html">
+        <source>{codec} · {luma}-bit luma · {chroma}-bit chroma · {width} × {height}</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-008" datatype="html">
+        <source>Vulkan rate targets: {average:g} Mbit/s average, {peak:g} Mbit/s peak</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-009" datatype="html">
+        <source>Vulkan provided no single-layer average or peak rate target.</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-010" datatype="html">
+        <source>Vulkan keyframe budget: {size} bytes</source>
+      </trans-unit>
+      <trans-unit id="linux-encoder-011" datatype="html">
+        <source>Diagnostics launch options copied. Add them to SteamVR’s Steam launch options.</source>
       </trans-unit>
     </body>
   </file>

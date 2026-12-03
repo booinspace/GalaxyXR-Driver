@@ -150,6 +150,20 @@ class CompanionTest(unittest.TestCase):
                          {"surface": (1536, 6144), "views": (1536, 1536, 1024, 1024),
                           "slices": 4, "rate_control": 4, "refresh": 90.0009, "sample": (800, 21)})
 
+    def test_encoder_snapshot_distinguishes_current_and_previous_process(self):
+        snapshot = self.root / "linux-encoder-status.json"
+        status = {"pid": 41, "codec": "HEVC", "luma_bits": 8, "chroma_bits": 8, "width": 1536,
+                  "height": 6144, "rate_mode": 4, "average_bps": 200000000, "peak_bps": 250000000,
+                  "keyframe_budget_bytes": 0}
+        write_json(snapshot, status)
+        self.assertEqual(companion.encoder_status(snapshot, self.proc), (status, False))
+        process = self.proc / "41"
+        process.mkdir()
+        (process / "comm").write_text("vrserver\n")
+        self.assertEqual(companion.encoder_status(snapshot, self.proc), (status, True))
+        write_json(snapshot, {**status, "peak_bps": "250Mbps"})
+        self.assertEqual(companion.encoder_status(snapshot, self.proc), (None, False))
+
     def test_save_only_edited_fields(self):
         write_json(self.settings, {"galaxyXr": {"renderWidth": 3200, "streamQuality": "ultra"},
                                   "future": {"keep": [1, 2]}})
@@ -157,6 +171,25 @@ class CompanionTest(unittest.TestCase):
         self.assertEqual(companion.read_object(self.settings),
                          {"galaxyXr": {"renderWidth": 3200, "streamQuality": "ultra", "renderHeight": 3600},
                           "future": {"keep": [1, 2]}})
+
+    def test_image_settings_use_shared_color_fields(self):
+        write_json(self.settings, {"streamFrame": {"enable": True, "gamma": 2.4, "future": 1},
+                                  "linuxImageProcessing": {"future": 2}})
+        self.assertEqual(companion.load_color_settings(self.settings),
+                         {**companion.COLOR_DEFAULTS, "gamma": 2.4})
+        changes = {"enabled": True, "brightness": 0.8, "contrastMidpoint": 45, "contrastLinear": True}
+        companion.save_color_settings(self.settings, changes)
+        self.assertEqual(companion.load_color_settings(self.settings),
+                         {**companion.COLOR_DEFAULTS, "gamma": 2.4, **changes})
+        saved = companion.read_object(self.settings)
+        self.assertEqual(saved["linuxImageProcessing"], {"enabled": True, "future": 2})
+        self.assertEqual(saved["streamFrame"],
+                         {"enable": True, "gamma": 2.4, "future": 1, "brightness": 0.8,
+                          "contrastMidpoint": 45, "contrastLinear": True})
+        for key, value in (("brightness", True), ("vibrance", float("nan")), ("enabled", 1), ("gamma", 0)):
+            with self.assertRaises(ValueError):
+                companion.save_color_settings(self.settings, {key: value})
+        self.assertEqual(companion.read_object(self.settings), saved)
 
     def test_bad_input_and_linked_file_are_preserved(self):
         write_json(self.settings, {"galaxyXr": {"renderWidth": 3200}})
@@ -241,6 +274,10 @@ def gtk_smoke(package):
         write_json(registry, {"runtime": [str(steamvr)], "external_drivers": None,
                               "config": [str(stream_settings.parent)], "log": [str(home / "logs")]})
         write_json(settings, {"galaxyXr": {"unusedByLinux": True}})
+        write_json(settings.with_name("linux-encoder-status.json"),
+                   {"pid": 0, "codec": "HEVC", "luma_bits": 8, "chroma_bits": 8, "width": 1536,
+                    "height": 6144, "rate_mode": 4, "average_bps": 200000000, "peak_bps": 250000000,
+                    "keyframe_budget_bytes": 0})
         write_json(stream_settings, {"driver_vrlink": {"encodeWidth": 3072, "targetBandwidth": 200,
                                                         "recommendedBandwidthMbit": 250}})
         stream_log = home / "logs/driver_vrlink.txt"
@@ -270,19 +307,33 @@ def gtk_smoke(package):
                                    if isinstance(widget, Gtk.CheckButton)}
                         labels = {widget.get_text(): widget for widget in widgets if isinstance(widget, Gtk.Label)}
                         assert any("1536 × 6144" in title and "3072 px" in title for title in labels)
+                        assert any("HEVC" in title and "200 Mbit/s average, 250 Mbit/s peak" in title for title in labels)
                         if (package / "bin/linux64/galaxyxr-stream-settings").is_file():
                             target = labels["Target bitrate (Mbit/s)"].get_mnemonic_widget()
                             recommended = labels["Recommended bandwidth (Mbit/s)"].get_mnemonic_widget()
                             assert target.get_value_as_int() == 200 and recommended.get_value_as_int() == 250
                             target.set_value(240)
+                            toggles["Request 10-bit encoding"].set_active(False)
                             buttons["Save for next SteamVR launch"].emit("clicked")
                             toggles["Use Steam Link sharpening"].set_active(True)
                             labels["Sharpening strength (%)"].get_mnemonic_widget().set_value(40)
                             buttons["Apply sharpening"].emit("clicked")
                             assert companion.read_object(stream_settings)["driver_vrlink"] == {
-                                "encodeWidth": 3072, "targetBandwidth": 240, "recommendedBandwidthMbit": 250,
+                                "encodeWidth": 3072, "targetBandwidth": 240, "recommendedBandwidthMbit": 250, "10bit": False,
                                 "useSharpening": True, "sharpeningStrength": 0.4
                             }
+                        if companion.color_assets_available(package):
+                            toggles["Enable Vulkan image processing"].set_active(True)
+                            toggles["Apply contrast in linear color space"].set_active(True)
+                            labels["Brightness"].get_mnemonic_widget().set_value(0.75)
+                            buttons["Save image settings"].emit("clicked")
+                            saved = companion.load_color_settings(settings)
+                            assert saved["enabled"] and saved["contrastLinear"] and saved["brightness"] == 0.75
+                            buttons["Register Vulkan layer and copy launch options"].emit("clicked")
+                            assert companion.color_layer_registered(package, companion.color_layer_manifest_path())
+                            assert any(
+                                isinstance(widget, Gtk.Label) and widget.get_text().startswith("Launch options copied.")
+                                for widget in widgets)
                         assert buttons["Register add-on"].get_sensitive()
                         buttons["Register add-on"].emit("clicked")
                         step += 1
@@ -317,7 +368,7 @@ def gtk_smoke(package):
                     assert program["run_gui"]() == 0
         if error:
             raise error[0]
-    print("GTK Companion saved render and stream settings and verified add-on registration")
+    print("GTK Companion saved render and packaged image settings and verified add-on registration")
 
 
 if __name__ == "__main__":

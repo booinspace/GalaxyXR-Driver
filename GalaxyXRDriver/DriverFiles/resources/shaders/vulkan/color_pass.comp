@@ -1,0 +1,91 @@
+#version 450
+
+// Linear RGB input/output. Image views and synchronization belong to the caller.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+#ifndef GXR_IMAGE_FORMAT
+#define GXR_IMAGE_FORMAT rgba32f
+#endif
+struct ColorSettings {
+    float saturation;
+    float contrastMultiplier;
+    float contrastOffset;
+    float gamma;
+    float brightness;
+    float vibrance;
+    uint applyColor;
+    uint contrastLinear;
+};
+
+vec3 linearToSrgb(vec3 color)
+{
+    color = max(color, 0.0);
+    return mix(color * 12.92, 1.055 * pow(color, vec3(1.0 / 2.4)) - 0.055,
+               step(vec3(0.0031308), color));
+}
+
+vec3 srgbToLinear(vec3 color)
+{
+    color = max(color, 0.0);
+    return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)),
+               step(vec3(0.04045), color));
+}
+
+vec3 adjustColor(vec3 color, ColorSettings settings)
+{
+    if (settings.applyColor != 0) {
+        const vec3 luma = vec3(0.299, 0.587, 0.114);
+        color = mix(vec3(dot(color, luma)), color, settings.saturation);
+        if (abs(settings.vibrance) > 0.001) {
+            float high = max(color.r, max(color.g, color.b));
+            float low = min(color.r, min(color.g, color.b));
+            float saturation = clamp((high - low) / max(high, 0.0001), 0.0, 1.0);
+            color = mix(vec3(dot(color, luma)), color,
+                            1.0 + settings.vibrance * (1.0 - saturation));
+        }
+        if (settings.contrastLinear != 0)
+            color = color * settings.contrastMultiplier + settings.contrastOffset;
+        else
+            color = srgbToLinear(linearToSrgb(color) * settings.contrastMultiplier
+                                    + settings.contrastOffset);
+        if (abs(settings.gamma - 2.2) > 0.001)
+            color = srgbToLinear(pow(linearToSrgb(color), vec3(2.2 / settings.gamma)));
+    }
+    if (abs(settings.brightness - 1.0) > 0.001)
+        color *= settings.brightness;
+    return color;
+}
+
+#ifdef GXR_STATIC_COLOR_PASS
+layout(set = 0, binding = 0, GXR_IMAGE_FORMAT) uniform image2D frameImage;
+layout(constant_id = 0) const float brightness = 1.0;
+layout(constant_id = 1) const float saturation = 1.0;
+layout(constant_id = 2) const float contrast = 1.0;
+layout(constant_id = 3) const float gamma = 2.2;
+layout(constant_id = 4) const float vibrance = 0.0;
+layout(constant_id = 5) const float midpoint = 0.5;
+layout(constant_id = 6) const uint linearContrast = 0u;
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(frameImage)))) return;
+    vec4 color = imageLoad(frameImage, pixel);
+    color.rgb = adjustColor(color.rgb, ColorSettings(saturation, contrast, (1.0 - contrast) * midpoint,
+                                                    gamma, brightness, vibrance, 1u, linearContrast));
+    imageStore(frameImage, pixel, color);
+}
+#else
+layout(set = 0, binding = 0, GXR_IMAGE_FORMAT) uniform readonly image2DArray sourceImage;
+layout(set = 0, binding = 1, GXR_IMAGE_FORMAT) uniform writeonly image2DArray outputImage;
+layout(push_constant) uniform Settings { ColorSettings values; } parameters;
+
+void main()
+{
+    ivec3 pixel = ivec3(gl_GlobalInvocationID);
+    if (any(greaterThanEqual(pixel, imageSize(sourceImage))) ||
+        any(greaterThanEqual(pixel, imageSize(outputImage)))) return;
+    vec4 color = imageLoad(sourceImage, pixel);
+    color.rgb = adjustColor(color.rgb, parameters.values);
+    imageStore(outputImage, pixel, color);
+}
+#endif

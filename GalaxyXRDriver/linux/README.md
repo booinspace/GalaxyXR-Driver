@@ -25,6 +25,75 @@ The test loads the actual Linux `.so` and supplies a fixture for the SteamVR
 driver interfaces. It checks default and custom dimensions, disconnect and
 reconnect, and isolation from other headsets, hands, controllers and trackers.
 
+### Experimental Vulkan color pass
+
+If the Vulkan development files and `glslc` are available, the Linux test
+build compiles the Vulkan color shader and runs it on a compute-capable
+device. The fixture uploads two eye layers to storage images, applies color
+adjustments, then reads both layers back to check the pixels and alpha.
+Run `ctest --test-dir "$build_dir" -R galaxyxr_vulkan_color -V` to see the GPU.
+
+The tests allocate their own linear RGBA images. One test replays the
+captured VRLink resource and command pattern, runs the in-place RGBA16F
+pass on a real image, and verifies the original compute state is restored.
+Live timing and color still need a headset run.
+
+### Per-eye distortion development
+
+The Linux test build compiles `distort_eye.comp` and verifies a different
+correction for each eye. It accepts existing `streamFrameDistortionProfile`
+JSON exports and uses the shared radial curves, lens centers and dense
+displacement maps. Each dispatch reads and writes a separate eye image.
+Run `ctest --test-dir "$build_dir" -R galaxyxr_vulkan_distortion -V`.
+
+The live headset capture showed a full-size startup render, followed by
+steady-state foveated rendering. SteamVR labels each left or right inner or
+outer pass. Each resolves to its own 1536×1536 image before VRLink packs them
+for encoding. The live path still needs the per-frame projection that maps
+each view to full-eye coordinates so the warp stays consistent across the
+inner and outer views.
+
+The Linux build provides an explicit Vulkan layer at
+`$build_dir/trace/VkLayer_GalaxyXR_image_trace.json`. To capture, start a
+fresh Vulkan process with `VK_ADD_LAYER_PATH` pointing to the absolute
+`trace` directory and `VK_INSTANCE_LAYERS=VK_LAYER_GALAXYXR_image_trace`.
+If the Steam Linux Runtime defines `VK_LAYER_PATH`, prepend the trace
+directory to that variable inside the runtime instead of using `VK_ADD_LAYER_PATH`.
+Set `GXR_VULKAN_TRACE_PROCESS=vrserver` to log only SteamVR's server and
+`GXR_VULKAN_TRACE_FILE` to an absolute output path. Without a file path the
+layer writes to stderr. The layer records image and view metadata, descriptor
+bindings, dispatches, barriers, queue submissions, and encoder input views.
+With image processing disabled, the layer observes commands without changing
+them. It captures no pixels and stops logging after 12,000 records per process.
+Use a short startup capture, then remove the launch options before taking
+performance measurements.
+
+For stereo geometry diagnostics, set `GXR_VULKAN_TRACE_PROCESS=stereo` and
+`GXR_VULKAN_TRACE_DIRECTORY` to an existing absolute directory. These variables
+and the layer activation must reach both SteamVR launchers. The layer writes
+`vrserver.log` and `vrcompositor.log`, with an additional limit of 12,000
+geometry records each. The capture records framebuffers, graphics pipeline
+shaders, descriptor offsets and image-sharing metadata.
+
+For an experimental color run, also set `GXR_VULKAN_COLOR_SHADER` to the
+absolute path of `galaxyxr-vrlink-color.spv` from the build directory. In
+`vrserver` the layer only inserts the pass if it sees the captured
+1536×6144 RGBA16F composite, the compute write-to-read image barrier, and
+the subsequent dispatch with the two YUV plane views. Set one or more of
+the following before starting SteamVR:
+
+| Variable | Range | Neutral |
+|---|---|---|
+| `GXR_VULKAN_COLOR_BRIGHTNESS` | 0–4 | 1 |
+| `GXR_VULKAN_COLOR_SATURATION` | 0–2 | 1 |
+| `GXR_VULKAN_COLOR_CONTRAST` | 0–2 | 1 |
+| `GXR_VULKAN_COLOR_GAMMA` | 0.5–10 | 2.2 |
+| `GXR_VULKAN_COLOR_VIBRANCE` | −1–1 | 0 |
+
+The settings are fixed for the process. The pass changes the composited
+stream, including overlays present in that image. The trace logs the point
+where the first matching color dispatch was recorded.
+
 ## Try the driver in SteamVR
 
 First verify your patched Steam Link app already connects to SteamVR on the
@@ -67,6 +136,23 @@ the file again. **Load defaults** fills the form with the default values,
 preserving render settings controlled by expert overrides. Click **Save settings**, then restart SteamVR. The app uses GTK
 and ships with English strings.
 
+### Vulkan image controls
+
+In **Vulkan image processing**, enable processing, set brightness, saturation,
+vibrance, gamma, contrast and its midpoint, and choose whether contrast runs in
+linear color space. Click **Save image settings**. The Companion writes the
+Linux enable switch and the shared `streamFrame` color settings to
+`~/.config/GalaxyXR/CustomHeadset/settings.json`. **Load image defaults** fills
+the form with neutral values and turns processing off. Save to apply the reset.
+
+For the first setup, click **Register Vulkan layer and copy launch options**.
+Paste the options into SteamVR's Launch Options in Steam, preserving any
+existing environment settings and using a single `%command%` placeholder.
+The layer reads the file on the next SteamVR launch. Use **Refresh** to check
+whether SteamVR loaded the layer. The pass applies to the composited Steam Link
+image, including overlays, when VRLink uses the supported 1536×6144 RGBA16F
+composite and conversion path. Other paths render without the pass.
+
 ### Stream controls and diagnostics
 
 **Save for next SteamVR launch** saves the fields you edited. The Companion
@@ -92,7 +178,39 @@ Companion's last write, leaving edits from SteamVR or other tools intact.
 Use **Refresh** to compare the configured requests with the reported encoder
 surface, inner and outer views, slice count, rate control, headset refresh and frame
 sample. The log readout can show a prior session. The configured bitrate is
-a request.
+a request. The stereo trace can record the Vulkan Video codec, profile bit
+depth and average and peak rate-control values when VRLink submits them.
+
+### Encoder capture
+
+Click **Copy encoder diagnostics launch options** and add the copied options
+to SteamVR's Steam launch options using one `%command%` placeholder. Preserve
+any existing environment settings and Companion startup hook. The Vulkan
+image-processing launch options include encoder diagnostics as well.
+Restart SteamVR and connect the headset. The Companion displays the codec,
+luma and chroma bit depths, coded size and the submitted Vulkan rate-control
+targets. The readout refreshes while the Companion is open and labels a
+capture from a previous SteamVR process. Average and peak targets are
+encoder configuration values in Mbit/s. They do not measure network traffic.
+
+**Request 10-bit encoding** writes VRLink's `10bit` preference for next
+launch. The headset must also advertise 10-bit capability. Vulkan encoder
+selection is currently automatic on this build. The `reqEncMode` setting
+selects transport encryption behavior. The capture displays an I-frame size
+budget when VRLink submits one through Vulkan Video.
+
+Run the Vulkan fixture with GPU timestamps to measure the standalone color pass
+on a 1536×6144 image and the warp on two 3552×3840 eye images.
+
+```sh
+"$build_dir/galaxyxr_vulkan_color_test" "$build_dir/galaxyxr-color-pass-rgba16f.spv" \
+  benchmark-color "$build_dir/galaxyxr-vrlink-color.spv" "$build_dir/color-fixture.json"
+"$build_dir/galaxyxr_vulkan_color_test" "$build_dir/galaxyxr-distort-eye.spv" \
+  benchmark-distortion GalaxyXRDriver/tests/fixtures/stream-frame-distortion.json
+```
+
+This measures dispatch and barrier time on an offscreen image. Stream
+latency and sharpening cost require matching headset captures.
 
 ### Terminal setup
 

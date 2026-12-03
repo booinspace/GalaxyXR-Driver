@@ -31,6 +31,22 @@ DEFAULTS = {
 }
 
 
+COLOR_LAYER_NAME = "VK_LAYER_GALAXYXR_image_trace"
+COLOR_LIBRARY = Path("bin/linux64/libgalaxyxr_vulkan_trace.so")
+COLOR_SHADER = Path("bin/linux64/galaxyxr-vrlink-color.spv")
+# Same units, defaults, and editable ranges as the shared StreamFrame settings.
+COLOR_FIELDS = {
+    "brightness": (1.0, 0.01, 4, 0.05, 2),
+    "saturation": (50, 0, 100, 1, 0),
+    "vibrance": (0, -100, 100, 1, 0),
+    "contrast": (50, 0, 100, 1, 0),
+    "contrastMidpoint": (50, 0, 100, 1, 0),
+    "gamma": (2.2, 0.5, 10, 0.01, 2),
+}
+COLOR_DEFAULTS = {"enabled": False, "contrastLinear": False,
+                  **{key: spec[0] for key, spec in COLOR_FIELDS.items()}}
+
+
 def read_object(path):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -108,6 +124,110 @@ def save_settings(path, changes):
         if key not in DEFAULTS or not valid_value(key, value):
             raise ValueError(t("Invalid Companion setting: {key}").format(key=key))
     update_settings(path, {"galaxyXr": changes})
+
+
+def valid_color_value(key, value):
+    if key not in COLOR_DEFAULTS:
+        return False
+    if key not in COLOR_FIELDS:
+        return type(value) is bool
+    _, minimum, maximum, _, _ = COLOR_FIELDS[key]
+    return type(value) in (int, float) and minimum <= value <= maximum
+
+
+def load_color_settings(path):
+    root = read_object(path)
+    switches = root.get("linuxImageProcessing", {})
+    stream = root.get("streamFrame", {})
+    if not isinstance(stream, dict) or not isinstance(switches, dict):
+        raise ValueError(t("Expected a JSON object in {path}").format(path=path))
+    values = {key: (switches if key == "enabled" else stream).get(key, default)
+              for key, default in COLOR_DEFAULTS.items()}
+    for key, value in values.items():
+        if not valid_color_value(key, value):
+            raise ValueError(t("Invalid value for {key} in {path}").format(key=key, path=path))
+    return values
+
+
+def save_color_settings(path, changes):
+    for key, value in changes.items():
+        if not valid_color_value(key, value):
+            raise ValueError(t("Invalid Companion setting: {key}").format(key=key))
+    switches = {key: value for key, value in changes.items() if key == "enabled"}
+    stream = {key: value for key, value in changes.items() if key != "enabled"}
+    update_settings(path, {"linuxImageProcessing": switches, "streamFrame": stream})
+
+
+def color_layer_manifest_path():
+    data_root = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    return data_root / "vulkan/explicit_layer.d/VkLayer_GalaxyXR_image_trace.json"
+
+
+def color_assets_available(driver):
+    return all((driver / asset).is_file() for asset in (COLOR_LIBRARY, COLOR_SHADER))
+
+
+def color_layer_config(driver):
+    return {"file_format_version": "1.2.0",
+            "layer": {"name": COLOR_LAYER_NAME, "type": "GLOBAL",
+                      "library_path": str(driver / COLOR_LIBRARY),
+                      "api_version": "1.3.0", "implementation_version": "1",
+                      "description": "Galaxy XR Vulkan image processing"}}
+
+
+def color_layer_registered(driver, manifest):
+    if manifest.is_symlink():
+        return False
+    try:
+        return read_object(manifest) == color_layer_config(driver)
+    except (OSError, ValueError):
+        return False
+
+
+def register_color_layer(driver, manifest):
+    if not (driver / COLOR_LIBRARY).is_file():
+        raise ValueError(t("This package does not contain the Galaxy XR Vulkan layer."))
+    if color_layer_registered(driver, manifest):
+        return
+    if manifest.exists() or manifest.is_symlink():
+        raise ValueError(t("A different Galaxy XR Vulkan layer is already registered at {path}.").format(path=manifest))
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    # Reserve the filename without overwriting another package's registration.
+    fd = os.open(manifest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(color_layer_config(driver), file, indent=2)
+            file.write("\n")
+    except BaseException:
+        manifest.unlink(missing_ok=True)
+        raise
+
+
+def encoder_snapshot_path():
+    return Path.home() / SETTINGS_DIR / "linux-encoder-status.json"
+
+
+def vulkan_launch_options(driver, *, color=False):
+    output = shlex.quote(str(encoder_snapshot_path()))
+    shader = f"GXR_VULKAN_COLOR_SHADER={shlex.quote(str(driver / COLOR_SHADER))} " if color else ""
+    return (f"GXR_VULKAN_TRACE_PROCESS=disabled GXR_VULKAN_ENCODER_STATUS={output} {shader}"
+            f"VK_INSTANCE_LAYERS={COLOR_LAYER_NAME}${{VK_INSTANCE_LAYERS:+:$VK_INSTANCE_LAYERS}} %command%")
+
+
+def encoder_status(path, proc=Path("/proc")):
+    status = read_object(path)
+    if status.get("codec") not in ("H.264", "HEVC", "AV1"):
+        return None, False
+    if any(type(status.get(key)) is not int or status[key] < 0 for key in (
+            "pid", "luma_bits", "chroma_bits", "width", "height", "rate_mode",
+            "average_bps", "peak_bps", "keyframe_budget_bytes")):
+        return None, False
+    process = proc / str(status["pid"])
+    try:
+        live = process.stat().st_uid == os.getuid() and (process / "comm").read_text().strip() == "vrserver"
+    except OSError:
+        live = False
+    return status, live
 
 
 def registry_path():
@@ -483,8 +603,11 @@ def run_gui():
             row.append(spin)
             box.append(row)
         for key, title in (("automaticBandwidth", t("Automatic bitrate")),
-                           ("automaticStreamFormatWidth", t("Automatic transport width"))):
+                           ("automaticStreamFormatWidth", t("Automatic transport width")),
+                           ("10bit", t("Request 10-bit encoding"))):
             switch = Gtk.CheckButton(label=title)
+            if key == "10bit":
+                switch.set_tooltip_text(t("VRLink must also detect 10-bit support on the headset and GPU. Check the captured encoder after reconnecting."))
             stream_controls[key] = switch
             box.append(switch)
         stream_note = label(t("These settings apply to Steam Link on this PC. Requires a SteamVR restart."))
@@ -492,6 +615,11 @@ def run_gui():
         stream_diagnostics = label("")
         stream_diagnostics.set_selectable(True)
         box.append(stream_diagnostics)
+        encoder_diagnostics = label("")
+        encoder_diagnostics.set_selectable(True)
+        box.append(encoder_diagnostics)
+        copy_encoder = Gtk.Button(label=t("Copy encoder diagnostics launch options"), halign=Gtk.Align.START)
+        box.append(copy_encoder)
         apply_stream = Gtk.Button(label=t("Save for next SteamVR launch"))
         restore_stream = Gtk.Button(label=t("Restore previous stream settings"))
         launch_stream = Gtk.Button(label=t("Start SteamVR"))
@@ -521,8 +649,47 @@ def run_gui():
         box.append(apply_sharpen)
         stream_original = None
 
+        def refresh_encoder(*_):
+            try:
+                status, live = encoder_status(encoder_snapshot_path())
+                if status is None:
+                    encoder_diagnostics.set_text(t("No Vulkan encoder capture yet. Use the diagnostics launch options and connect the headset."))
+                    return
+                heading_text = t("This SteamVR session’s encoder") if live else t("Last captured Vulkan encoder")
+                parts = [heading_text, t("{codec} · {luma}-bit luma · {chroma}-bit chroma · {width} × {height}").format(
+                    codec=status["codec"], luma=status["luma_bits"], chroma=status["chroma_bits"],
+                    width=status["width"], height=status["height"])]
+                if status["average_bps"] and status["peak_bps"]:
+                    parts.append(t("Vulkan rate targets: {average:g} Mbit/s average, {peak:g} Mbit/s peak").format(
+                        average=status["average_bps"] / 1e6, peak=status["peak_bps"] / 1e6))
+                else:
+                    parts.append(t("Vulkan provided no single-layer average or peak rate target."))
+                if status["keyframe_budget_bytes"]:
+                    parts.append(t("Vulkan keyframe budget: {size} bytes").format(size=status["keyframe_budget_bytes"]))
+                encoder_diagnostics.set_text("\n".join(parts))
+            except (OSError, ValueError) as error:
+                encoder_diagnostics.set_text(str(error))
+
+        def refresh_encoder_periodically():
+            refresh_encoder()
+            return GLib.SOURCE_CONTINUE
+
+        def stop_encoder_refresh(*_):
+            GLib.source_remove(encoder_watch)
+            return False
+
+        def copy_encoder_options(*_):
+            try:
+                register_color_layer(driver, color_layer_manifest_path())
+                encoder_snapshot_path().parent.mkdir(parents=True, exist_ok=True)
+                window.get_clipboard().set(vulkan_launch_options(driver))
+                stream_notice.set_text(t("Diagnostics launch options copied. Add them to SteamVR’s Steam launch options."))
+            except (OSError, ValueError) as error:
+                stream_notice.set_text(str(error))
+
         def refresh_stream(*_):
             nonlocal stream_original
+            refresh_encoder()
             try:
                 current = read_object(stream_settings_path(registry)).get("driver_vrlink", {})
                 if not isinstance(current, dict):
@@ -628,7 +795,121 @@ def run_gui():
             lambda: change_stream_settings(driver, registry, journal), t("Previous stream settings restored.")))
         discard_stream.connect("clicked", lambda *_: stream_action(discard_pending, t("Queued settings discarded.")))
         copy_hook.connect("clicked", copy_launch_hook)
+        copy_encoder.connect("clicked", copy_encoder_options)
+        copy_encoder.set_sensitive((driver / COLOR_LIBRARY).is_file())
+        encoder_watch = GLib.timeout_add_seconds(2, refresh_encoder_periodically)
+        window.connect("close-request", stop_encoder_refresh)
         refresh.connect("clicked", refresh_stream)
+
+        box.append(Gtk.Separator())
+        heading(t("Vulkan image processing"))
+        layer_manifest = color_layer_manifest_path()
+        color_enabled = Gtk.CheckButton(label=t("Enable Vulkan image processing"))
+        box.append(color_enabled)
+        color_controls = {}
+        color_rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.append(color_rows)
+        for key, title in (("brightness", t("Brightness")), ("saturation", t("Saturation")),
+                           ("vibrance", t("Vibrance")), ("contrast", t("Contrast")),
+                           ("contrastMidpoint", t("Contrast midpoint")), ("gamma", t("Gamma"))):
+            _, minimum, maximum, step, digits = COLOR_FIELDS[key]
+            row = Gtk.Box(spacing=8)
+            field_label = label(title)
+            spin = Gtk.SpinButton.new_with_range(minimum, maximum, step)
+            spin.set_digits(digits)
+            spin.set_numeric(True)
+            field_label.set_mnemonic_widget(spin)
+            color_controls[key] = spin
+            row.append(field_label)
+            row.append(spin)
+            color_rows.append(row)
+        linear = Gtk.CheckButton(label=t("Apply contrast in linear color space"))
+        color_rows.append(linear)
+        box.append(label(t("Affects the composited Steam Link image, including overlays. Requires a SteamVR restart.")))
+        color_status = label("")
+        box.append(color_status)
+        color_notice = label("")
+        box.append(color_notice)
+        color_buttons = Gtk.Box(spacing=8)
+        save_color = Gtk.Button(label=t("Save image settings"))
+        reset_color = Gtk.Button(label=t("Load image defaults"))
+        setup_color = Gtk.Button(label=t("Register Vulkan layer and copy launch options"))
+        for button in (save_color, reset_color, setup_color):
+            color_buttons.append(button)
+        box.append(color_buttons)
+        color_original = None
+
+        def refresh_color_status(*_):
+            if not color_assets_available(driver):
+                color_status.set_text(t("Vulkan image processing is unavailable in this package."))
+                setup_color.set_sensitive(False)
+                return
+            setup_color.set_sensitive(True)
+            if driver_loaded(steamvr_processes(), driver / COLOR_LIBRARY):
+                color_status.set_text(t("Vulkan layer loaded in SteamVR."))
+            elif color_layer_registered(driver, layer_manifest):
+                color_status.set_text(t("Vulkan layer registered. Use the launch options to load it in SteamVR."))
+            else:
+                color_status.set_text(t("Vulkan layer registration is required."))
+
+        def color_sensitivity(*_):
+            available = color_original is not None and color_assets_available(driver)
+            color_enabled.set_sensitive(available)
+            color_rows.set_sensitive(available and color_enabled.get_active())
+            save_color.set_sensitive(available)
+            reset_color.set_sensitive(available)
+
+        def show_color(values):
+            color_enabled.set_active(values["enabled"])
+            linear.set_active(values["contrastLinear"])
+            for key, control in color_controls.items():
+                control.set_value(values[key])
+
+        def reload_color(*_):
+            nonlocal color_original
+            try:
+                color_original = load_color_settings(settings_path)
+                show_color(color_original)
+                color_notice.set_text("")
+            except (OSError, ValueError) as error:
+                color_original = None
+                color_notice.set_text(str(error))
+            color_sensitivity()
+
+        def save_color_clicked(*_):
+            nonlocal color_original
+            if color_original is None:
+                return
+            current = {"enabled": color_enabled.get_active(), "contrastLinear": linear.get_active(),
+                       **{key: control.get_value() for key, control in color_controls.items()}}
+            changes = {key: value for key, value in current.items() if value != color_original[key]}
+            try:
+                save_color_settings(settings_path, changes)
+                color_original = current
+                color_notice.set_text(t("Settings saved. Restart SteamVR to apply them.") if changes
+                                      else t("No settings changed."))
+            except (OSError, ValueError) as error:
+                color_notice.set_text(str(error))
+
+        def setup_color_clicked(*_):
+            try:
+                register_color_layer(driver, layer_manifest)
+                encoder_snapshot_path().parent.mkdir(parents=True, exist_ok=True)
+                window.get_clipboard().set(vulkan_launch_options(driver, color=True))
+                color_notice.set_text(t("Launch options copied. Add them to SteamVR’s Steam launch options, preserving any options you already use."))
+            except (OSError, ValueError) as error:
+                color_notice.set_text(str(error))
+            refresh_color_status()
+
+        color_enabled.connect("toggled", color_sensitivity)
+        save_color.connect("clicked", save_color_clicked)
+        reset_color.connect("clicked", lambda *_: show_color(COLOR_DEFAULTS))
+        setup_color.connect("clicked", setup_color_clicked)
+        reload_settings.connect("clicked", reload_color)
+        refresh.connect("clicked", refresh_color_status)
+        reload_color()
+        refresh_color_status()
+
 
         original = None
         expert_size = False

@@ -1,0 +1,27 @@
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D sourceEye;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D targetEye;
+layout(std430, set = 0, binding = 2) readonly buffer DistortionGrid {
+    vec2 sampleUv[];
+} grid;
+
+const int gridSize = 256;
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 extent = imageSize(targetEye);
+    if (any(greaterThanEqual(pixel, extent))) return;
+    vec2 position = ((vec2(pixel) + 0.5) / vec2(extent)) * float(gridSize - 1);
+    ivec2 corner = ivec2(position);
+    int index = corner.y * gridSize + corner.x;
+    vec2 weight = fract(position);
+    vec2 uv = mix(mix(grid.sampleUv[index], grid.sampleUv[index + 1], weight.x),
+                  mix(grid.sampleUv[index + gridSize], grid.sampleUv[index + gridSize + 1], weight.x), weight.y);
+    vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+    if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))))
+        color = textureLod(sourceEye, uv, 0.0);
+    imageStore(targetEye, pixel, color);
+}
